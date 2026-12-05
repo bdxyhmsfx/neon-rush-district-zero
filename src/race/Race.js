@@ -1,0 +1,174 @@
+import { DRIVE, DRIVERS, HALF_WIDTH } from '../config.js';
+import { Track } from '../track/Track.js';
+import { AIController } from '../vehicles/AIController.js';
+import { COAST, drive, resetMotion, settleDrift } from '../vehicles/physics.js';
+import { createProgress, rankKarts, updateProgress } from './progress.js';
+import { pushOut, railContact } from './contacts.js';
+
+export const STATE = Object.freeze({
+  MENU: 'menu', COUNTDOWN: 'countdown', RACING: 'racing',
+  PAUSED: 'paused', FINISHED: 'finished', RESULTS: 'results',
+});
+
+export class Race {
+  constructor(track = new Track(), emit = () => {}) {
+    this.track = track;
+    this.emit = emit;
+    this.obstacles = [9, 22, 34, 108, this.track.length - 16].flatMap((s) =>
+      [-1, 1].map((side) => ({ ...track.pose(s, side * (HALF_WIDTH + 2.3)), radius: 0.95 })));
+    this.menu();
+  }
+
+  prepare() {
+    this.time = 0;
+    this.countdown = 3;
+    this.finishWait = 0;
+    this.karts = DRIVERS.map((driver, index) => {
+      const s = index < 2 ? -7.2 : -13.4;
+      const pose = this.track.pose(s - (index % 2) * 1.45, driver.lane);
+      const kart = { driver, index, progress: createProgress(s), stats: { drifts: 0, driftTime: 0, boosts: 0 },
+        ai: driver.ai ? new AIController(driver.ai) : null, wrongWay: 0 };
+      resetMotion(kart, pose);
+      kart.resetFlash = 0;
+      kart.loc = this.track.project(kart.x, kart.z, pose.index);
+      return kart;
+    });
+    this.player = this.karts[0];
+    this.controls = this.karts.map(() => COAST);
+  }
+
+  setState(state) {
+    this.state = state;
+    this.emit('state', state);
+  }
+
+  menu() {
+    this.prepare();
+    this.setState(STATE.MENU);
+  }
+
+  start() {
+    this.prepare();
+    this.setState(STATE.COUNTDOWN);
+    this.emit('count', 3);
+  }
+
+  pause() {
+    if (this.state !== STATE.COUNTDOWN && this.state !== STATE.RACING && this.state !== STATE.FINISHED) return;
+    this.resumeState = this.state;
+    this.setState(STATE.PAUSED);
+  }
+
+  resume() {
+    if (this.state === STATE.PAUSED) this.setState(this.resumeState);
+  }
+
+  results() {
+    if (this.state === STATE.FINISHED) this.setState(STATE.RESULTS);
+  }
+
+  reset(kart) {
+    let pose = this.track.pose(kart.progress.safe);
+    for (const lane of [0, -3.2, 3.2]) {
+      pose = this.track.pose(kart.progress.safe, lane);
+      if (this.karts.every((other) => other === kart || Math.hypot(pose.x - other.x, pose.z - other.z) > 3.1)) break;
+    }
+    resetMotion(kart, pose);
+    kart.loc = this.track.project(kart.x, kart.z, pose.index);
+    kart.wrongWay = 0;
+    this.emit('reset', kart);
+  }
+
+  step(dt, input = COAST) {
+    if (this.state === STATE.COUNTDOWN) {
+      const previous = Math.ceil(this.countdown - 1e-8);
+      this.countdown = Math.max(0, this.countdown - dt);
+      const current = Math.ceil(this.countdown - 1e-8);
+      if (previous !== current) this.emit(current > 0 ? 'count' : 'go', current);
+      if (current <= 0) {
+        this.countdown = 0;
+        this.setState(STATE.RACING);
+      }
+      return;
+    }
+    if (this.state !== STATE.RACING && this.state !== STATE.FINISHED) return;
+    const tickStart = this.time;
+    for (const kart of this.karts) {
+      this.controls[kart.index] = kart.progress.finished !== null ? COAST :
+        (kart.ai ? kart.ai.control(kart, this.karts, this.track, dt) : input);
+    }
+    for (const kart of this.karts) {
+      const finished = kart.progress.finished !== null;
+      const control = this.controls[kart.index];
+      if (control.reset && kart.resetFlash === 0 && !finished) this.reset(kart);
+      if (finished) {
+        kart.vx *= Math.exp(-2.6 * dt);
+        kart.vz *= Math.exp(-2.6 * dt);
+        kart.forward *= Math.exp(-2.6 * dt);
+      }
+      drive(kart, control, dt, !finished && kart.resetFlash === 0);
+      kart.loc = this.track.project(kart.x, kart.z, kart.loc.index);
+    }
+    this.collide();
+    const wasFinished = this.state === STATE.FINISHED;
+    const newFinishes = [];
+    for (const kart of this.karts) {
+      kart.loc = this.track.project(kart.x, kart.z, kart.loc.index);
+      if (kart.progress.finished !== null) continue;
+      if (kart.loc.distance > 21 || kart.stuck > 2.65) {
+        this.reset(kart);
+        continue;
+      }
+      const level = settleDrift(kart, this.controls[kart.index], dt, !kart.loc.onRoad || kart.scraped);
+      if (level) this.emit('boost', { kart, level });
+      const velocityAlongTrack = kart.vx * kart.loc.fx + kart.vz * kart.loc.fz;
+      kart.wrongWay = velocityAlongTrack < -2 && kart.loc.onRoad ? kart.wrongWay + dt : 0;
+      const event = updateProgress(kart, this.track, tickStart, dt);
+      if (event?.type === 'lap' && kart === this.player) this.emit('lap', event.lap);
+      if (event?.type === 'finish') newFinishes.push({ kart, time: event.time });
+    }
+    this.time += dt;
+    // 插值后的冲线时刻决定同一物理帧内的排序。
+    newFinishes.sort((a, b) => a.time - b.time || a.kart.index - b.kart.index);
+    for (const { kart } of newFinishes) {
+      kart.drift = false;
+      kart.boost = 0;
+      if (kart === this.player) {
+        this.setState(STATE.FINISHED);
+        this.emit('finish', { kart, rank: this.standing().indexOf(kart) + 1 });
+      }
+    }
+    if (wasFinished) {
+      this.finishWait += dt;
+      if ((this.finishWait > 2.5 && this.karts.every((kart) => kart.progress.finished !== null))
+          || this.finishWait >= 20) this.results();
+    }
+  }
+
+  collide() {
+    const active = this.karts.filter((kart) => kart.progress.finished === null);
+    for (const [index, kart] of active.entries()) {
+      let hit = railContact(kart, this.track);
+      for (const obstacle of this.obstacles) {
+        hit = pushOut(kart, obstacle, DRIVE.radius + obstacle.radius, true) || hit;
+      }
+      for (let i = index + 1; i < active.length; i++) {
+        if (pushOut(kart, active[i], DRIVE.radius * 2)) {
+          hit = true;
+          this.notifyHit(active[i]);
+        }
+      }
+      if (hit) this.notifyHit(kart);
+    }
+  }
+
+  notifyHit(kart) {
+    if (kart.impact > 0) return;
+    kart.impact = 0.24;
+    this.emit('impact', kart);
+  }
+
+  standing() {
+    return rankKarts(this.karts);
+  }
+}

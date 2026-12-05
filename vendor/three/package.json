@@ -1,0 +1,12 @@
+{
+  "name": "three",
+  "version": "0.180.0",
+  "type": "module",
+  "license": "MIT",
+  "module": "./build/three.module.min.js",
+  "exports": {
+    ".": "./build/three.module.min.js",
+    "./addons/*": "./examples/jsm/*"
+  }
+}
+
