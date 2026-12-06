@@ -4,6 +4,19 @@
 
 ![霓虹疾驰主菜单](docs/screenshots/01-menu.png)
 
+## 校园子项目：屏峰环线
+
+`campus/` 是一个独立的纸艺校园赛车：60 栋浙江工业大学屏峰校区建筑、1.57 km 环线、8 名车手、3 圈比赛。它使用真实校园地图数据、程序化纸艺几何和 Web Audio，不加载照片或外部模型。
+
+~~~powershell
+npm run dev:campus
+npm run build:campus
+npm run preview:campus
+~~~
+
+说明与数据来源见 [`campus/README.md`](campus/README.md)，修订版提示词见 [`campus/PROMPT.md`](campus/PROMPT.md)。
+
+
 ## 开始游戏
 
 下载完整项目包后，在 Windows 上用 Chrome 或 Edge 打开 `dist/play.html` 即可离线试玩。克隆源码后，运行 `npm install` 和 `npm run build` 生成这个文件。浏览器需要支持 WebGL 2。
