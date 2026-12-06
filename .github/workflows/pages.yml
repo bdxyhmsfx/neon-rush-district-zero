@@ -1,8 +1,8 @@
 name: Deploy duo demo to GitHub Pages
 
 on:
-  push:
-    branches: [main]
+  # 仓库管理员在 Settings → Pages 里把 Source 设为 GitHub Actions 后，
+  # 可在 Actions 页面手动运行本工作流；普通协作者没有开启 Pages 的权限。
   workflow_dispatch:
 
 permissions:
