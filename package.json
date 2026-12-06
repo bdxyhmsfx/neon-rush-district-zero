@@ -8,11 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/standalone.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "dev:campus": "vite --config campus/vite.config.js",
-    "build:campus": "vite build --config campus/vite.config.js",
-    "preview:campus": "vite preview --config campus/vite.config.js --port 5174",
     "test": "node --test tests/unit/*.test.js",
-    "test:campus": "node --test campus/tests/*.test.js",
     "test:browser": "npm run build && vite build --mode e2e --outDir dist-test && node scripts/standalone.mjs dist-test && node --test tests/e2e/*.test.js"
   },
   "dependencies": {

@@ -70,18 +70,6 @@ npm run preview
 
 赛道选择、检测门和地图信息在 `src/track/Track.js` 的 `COURSES` 中配置。屏峰建筑模型使用游戏示意坐标。 [屏峰数据来源](docs/PINGFENG_SOURCES.md)
 
-## 校园子项目 · 屏峰环线
-
-仓库中的 `campus/` 提供队友制作的独立纸艺校园赛车，包含 60 栋浙江工业大学屏峰校区建筑、1.57 公里环线、8 名车手和三圈比赛。场景使用校园地图数据和程序化纸艺几何，音效通过 Web Audio 生成。
-
-~~~powershell
-npm run dev:campus
-npm run build:campus
-npm run preview:campus
-~~~
-
-[校园子项目说明与数据来源](campus/README.md) · [修订版提示词](campus/PROMPT.md)
-
 ## 小组协作
 
 仓库管理员在 GitHub 的 Settings → Collaborators → Add people 中邀请组员。组员接受邀请并克隆仓库后，从最新的 `main` 新建功能分支，提交并推送改动，再通过 Pull Request 合并。合并前运行 `npm test` 和 `npm run build`。
