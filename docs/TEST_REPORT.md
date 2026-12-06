@@ -41,3 +41,10 @@
 - [能源核心区](screenshots/06-reactor.png)
 - [脉冲加速](screenshots/07-boost.png)
 - [比赛结算](screenshots/10-results.png)
+
+## 本地双人模式补充（2026-12-06）
+
+- 新增 `tests/unit/keymap.test.js`（7 项）和 `tests/unit/duo.test.js`（4 项），单元测试合计 21 项，全部通过。
+- 新增 `tests/e2e/duo.test.js`，在 Edge 中验证模式切换、左右分屏、两名玩家同时加速、改键持久化和无 console error；Chrome 用例仍因本机未安装 Chrome 跳过。
+- 新增截图：[双人倒计时](screenshots/duo-countdown.png)、[双人比赛中](screenshots/duo-race.png)。
+- 双人时绕过 `EffectComposer`，关闭 Bloom，用 scissor 分别渲染左右半屏；单人渲染路径保持不变。

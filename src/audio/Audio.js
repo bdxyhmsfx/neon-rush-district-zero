@@ -1,9 +1,12 @@
 import { seededRandom } from '../core/math.js';
 
+const MAX_ENGINES = 2;
+
 export class Audio {
   constructor(settings) {
     this.settings = settings;
     this.context = null;
+    this.engines = [];
   }
 
   unlock() {
@@ -15,34 +18,32 @@ export class Audio {
     }
   }
 
-  create() {
-    const ctx = new AudioContext();
-    this.context = ctx;
-    this.master = ctx.createGain();
-    this.effects = ctx.createGain();
-    this.master.connect(ctx.destination);
-    this.effects.connect(this.master);
-    this.engineGain = ctx.createGain();
-    this.engineGain.gain.value = 0;
-    this.engineGain.connect(this.effects);
-    this.engine = ctx.createOscillator();
-    this.engine.type = 'triangle';
-    this.engine.frequency.value = 39;
+  createEngine(index) {
+    const ctx = this.context;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (pan) {
+      // 双人时两辆车各偏一侧，玩家听声就能分辨谁在加速。
+      pan.pan.value = index === 0 ? -0.45 : 0.45;
+      pan.connect(this.effects);
+    }
+    const output = pan ?? this.effects;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(output);
+    const engine = ctx.createOscillator();
+    engine.type = 'triangle';
+    engine.frequency.value = 39;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 490;
-    this.engine.connect(filter).connect(this.engineGain);
-    this.engine.start();
-    this.whine = ctx.createOscillator();
-    this.whine.type = 'sine';
+    engine.connect(filter).connect(gain);
+    engine.start();
+    const whine = ctx.createOscillator();
+    whine.type = 'sine';
     const harmonic = ctx.createGain();
     harmonic.gain.value = 0.24;
-    this.whine.connect(harmonic).connect(this.engineGain);
-    this.whine.start();
-    this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const random = seededRandom(175153);
-    const samples = this.noiseBuffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = random() * 2 - 1;
+    whine.connect(harmonic).connect(gain);
+    whine.start();
     const scrub = ctx.createBufferSource();
     scrub.buffer = this.noiseBuffer;
     scrub.loop = true;
@@ -50,10 +51,25 @@ export class Audio {
     scrubFilter.type = 'bandpass';
     scrubFilter.frequency.value = 760;
     scrubFilter.Q.value = 1.8;
-    this.scrubGain = ctx.createGain();
-    this.scrubGain.gain.value = 0;
-    scrub.connect(scrubFilter).connect(this.scrubGain).connect(this.effects);
+    const scrubGain = ctx.createGain();
+    scrubGain.gain.value = 0;
+    scrub.connect(scrubFilter).connect(scrubGain).connect(output);
     scrub.start();
+    this.engines[index] = { gain, engine, whine, scrubGain };
+  }
+
+  create() {
+    const ctx = new AudioContext();
+    this.context = ctx;
+    this.master = ctx.createGain();
+    this.effects = ctx.createGain();
+    this.master.connect(ctx.destination);
+    this.effects.connect(this.master);
+    this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const random = seededRandom(175153);
+    const samples = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = random() * 2 - 1;
+    for (let i = 0; i < MAX_ENGINES; i++) this.createEngine(i);
     this.apply();
   }
 
@@ -64,16 +80,31 @@ export class Audio {
     this.effects.gain.setTargetAtTime(this.settings.effects, now, 0.035);
   }
 
-  update(kart, active) {
-    if (!this.context || !this.engineGain) return;
+  update(karts, active) {
+    if (!this.context || this.engines.length === 0) return;
     const now = this.context.currentTime;
-    this.engineGain.gain.setTargetAtTime(active ? 0.037 + kart.speed * 0.0017 : 0, now, 0.048);
-    this.engine.frequency.setTargetAtTime(43 + kart.speed * 6.1 + (kart.boost > 0 ? 48 : 0), now, 0.05);
-    this.whine.frequency.setTargetAtTime(78 + kart.speed * 15.9, now, 0.07);
-    this.scrubGain.gain.setTargetAtTime(active && kart.drift ? 0.038 + Math.min(0.075, Math.abs(kart.slip) * 0.17) : 0, now, 0.055);
+    const list = Array.isArray(karts) ? karts : [karts];
+    const level = list.length > 1 ? 0.72 : 1;
+    for (let i = 0; i < MAX_ENGINES; i++) {
+      const kart = list[i];
+      const set = this.engines[i];
+      if (!set) continue;
+      if (!kart) {
+        // 双人切回单人时，第二台引擎不能停在上一帧的转速上继续响。
+        set.gain.gain.setTargetAtTime(0, now, 0.048);
+        set.scrubGain.gain.setTargetAtTime(0, now, 0.055);
+        continue;
+      }
+      const on = active && kart.progress.finished === null;
+      set.gain.gain.setTargetAtTime(on ? (0.037 + kart.speed * 0.0017) * level : 0, now, 0.048);
+      set.engine.frequency.setTargetAtTime(43 + kart.speed * 6.1 + (kart.boost > 0 ? 48 : 0), now, 0.05);
+      set.whine.frequency.setTargetAtTime(78 + kart.speed * 15.9, now, 0.07);
+      set.scrubGain.gain.setTargetAtTime(on && kart.drift
+        ? (0.038 + Math.min(0.075, Math.abs(kart.slip) * 0.17)) * level : 0, now, 0.055);
+    }
   }
 
-  tone(from, to, length, volume, delay = 0, type = 'triangle') {
+  tone(from, to, length, volume, delay = 0, type = 'triangle', pan = 0) {
     const ctx = this.context;
     const t = ctx.currentTime + delay;
     const oscillator = ctx.createOscillator();
@@ -84,12 +115,19 @@ export class Audio {
     envelope.gain.setValueAtTime(0.0001, t);
     envelope.gain.exponentialRampToValueAtTime(volume, t + 0.018);
     envelope.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    oscillator.connect(envelope).connect(this.effects);
+    let output = this.effects;
+    if (pan && ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = pan;
+      panner.connect(this.effects);
+      output = panner;
+    }
+    oscillator.connect(envelope).connect(output);
     oscillator.start(t);
     oscillator.stop(t + length + 0.015);
   }
 
-  noise(frequency, length, volume) {
+  noise(frequency, length, volume, pan = 0) {
     const ctx = this.context;
     const t = ctx.currentTime;
     const noise = ctx.createBufferSource();
@@ -101,12 +139,19 @@ export class Audio {
     noise.buffer = this.noiseBuffer;
     gain.gain.setValueAtTime(volume, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    noise.connect(filter).connect(gain).connect(this.effects);
+    let output = this.effects;
+    if (pan && ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = pan;
+      panner.connect(this.effects);
+      output = panner;
+    }
+    noise.connect(filter).connect(gain).connect(output);
     noise.start(t);
     noise.stop(t + length);
   }
 
-  play(effect, value = 1) {
+  play(effect, value = 1, pan = 0) {
     if (!this.context || this.context.state !== 'running' || this.settings.muted) return;
     switch (effect) {
       case 'click': this.tone(350, 780, 0.085, 0.072); break;
@@ -115,19 +160,19 @@ export class Audio {
         this.tone(584, 880, 0.28, 0.16);
         this.tone(932, 1180, 0.24, 0.095, 0.085);
         break;
-      case 'charge': this.tone(330 + value * 120, 610 + value * 100, 0.14, 0.064); break;
+      case 'charge': this.tone(330 + value * 120, 610 + value * 100, 0.14, 0.064, 0, 'triangle', pan); break;
       case 'boost':
-        this.tone(134, 745 + value * 100, 0.44, 0.16, 0, 'sawtooth');
-        this.noise(1460, 0.32, 0.12);
+        this.tone(134, 745 + value * 100, 0.44, 0.16, 0, 'sawtooth', pan);
+        this.noise(1460, 0.32, 0.12, pan);
         break;
       case 'impact':
-        this.noise(970, 0.18, 0.19);
-        this.tone(161, 51, 0.22, 0.085);
+        this.noise(970, 0.18, 0.19, pan);
+        this.tone(161, 51, 0.22, 0.085, 0, 'triangle', pan);
         break;
-      case 'reset': this.tone(640, 210, 0.31, 0.095); break;
+      case 'reset': this.tone(640, 210, 0.31, 0.095, 0, 'triangle', pan); break;
       case 'finish':
         for (const [i, note] of [261.63, 329.63, 392, 523.25, 659.25].entries()) {
-          this.tone(note, note * 1.028, 0.56, i === 4 ? 0.115 : 0.088, i * 0.117);
+          this.tone(note, note * 1.028, 0.56, i === 4 ? 0.115 : 0.088, i * 0.117, 'triangle', pan);
         }
         break;
     }

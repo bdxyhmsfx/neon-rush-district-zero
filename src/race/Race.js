@@ -10,10 +10,13 @@ export const STATE = Object.freeze({
   PAUSED: 'paused', FINISHED: 'finished', RESULTS: 'results',
 });
 
+export const MODE = Object.freeze({ SOLO: 'solo', DUO: 'duo' });
+
 export class Race {
-  constructor(track = new Track(), emit = () => {}) {
+  constructor(track = new Track(), emit = () => {}, { mode = MODE.SOLO } = {}) {
     this.track = track;
     this.emit = emit;
+    this.mode = mode;
     this.obstacles = [9, 22, 34, 108, this.track.length - 16].flatMap((s) =>
       [-1, 1].map((side) => ({ ...track.pose(s, side * (HALF_WIDTH + 2.3)), radius: 0.95 })));
     this.menu();
@@ -23,16 +26,28 @@ export class Race {
     this.time = 0;
     this.countdown = 3;
     this.finishWait = 0;
+    this.humanCount = this.mode === MODE.DUO ? 2 : 1;
     this.karts = DRIVERS.map((driver, index) => {
-      const s = index < 2 ? -7.2 : -13.4;
-      const pose = this.track.pose(s - (index % 2) * 1.45, driver.lane);
-      const kart = { driver, index, progress: createProgress(s), stats: { drifts: 0, driftTime: 0, boosts: 0 },
-        ai: driver.ai ? new AIController(driver.ai) : null, wrongWay: 0 };
+      const human = index < this.humanCount;
+      // 单人沿用原来的错位发车；双人让两名真人同排、AI 在前排，
+      // 否则镜头会被身后的 AI 车贴住（半屏视野里尤其明显）。
+      const row = index < 2 ? -7.2 : -13.4;
+      const s = this.mode === MODE.DUO
+        ? (index < 2 ? -13.4 : -7.2)
+        : row - (index % 2) * 1.45;
+      const pose = this.track.pose(s, driver.lane);
+      const kart = {
+        driver, index, human, progress: createProgress(s),
+        stats: { drifts: 0, driftTime: 0, boosts: 0 },
+        ai: !human && driver.ai ? new AIController(driver.ai) : null,
+        wrongWay: 0,
+      };
       resetMotion(kart, pose);
       kart.resetFlash = 0;
       kart.loc = this.track.project(kart.x, kart.z, pose.index);
       return kart;
     });
+    this.players = this.karts.slice(0, this.humanCount);
     this.player = this.karts[0];
     this.controls = this.karts.map(() => COAST);
   }
@@ -47,7 +62,8 @@ export class Race {
     this.setState(STATE.MENU);
   }
 
-  start() {
+  start(mode = this.mode) {
+    this.mode = mode;
     this.prepare();
     this.setState(STATE.COUNTDOWN);
     this.emit('count', 3);
@@ -92,10 +108,12 @@ export class Race {
       return;
     }
     if (this.state !== STATE.RACING && this.state !== STATE.FINISHED) return;
+    const inputs = Array.isArray(input) ? input : [input];
     const tickStart = this.time;
     for (const kart of this.karts) {
-      this.controls[kart.index] = kart.progress.finished !== null ? COAST :
-        (kart.ai ? kart.ai.control(kart, this.karts, this.track, dt) : input);
+      const humanInput = inputs[this.players.indexOf(kart)] ?? COAST;
+      this.controls[kart.index] = kart.progress.finished !== null ? COAST
+        : (kart.ai ? kart.ai.control(kart, this.karts, this.track, dt) : humanInput);
     }
     for (const kart of this.karts) {
       const finished = kart.progress.finished !== null;
@@ -110,7 +128,6 @@ export class Race {
       kart.loc = this.track.project(kart.x, kart.z, kart.loc.index);
     }
     this.collide();
-    const wasFinished = this.state === STATE.FINISHED;
     const newFinishes = [];
     for (const kart of this.karts) {
       kart.loc = this.track.project(kart.x, kart.z, kart.loc.index);
@@ -124,7 +141,9 @@ export class Race {
       const velocityAlongTrack = kart.vx * kart.loc.fx + kart.vz * kart.loc.fz;
       kart.wrongWay = velocityAlongTrack < -2 && kart.loc.onRoad ? kart.wrongWay + dt : 0;
       const event = updateProgress(kart, this.track, tickStart, dt);
-      if (event?.type === 'lap' && kart === this.player) this.emit('lap', event.lap);
+      if (event?.type === 'lap' && kart.human) {
+        this.emit('lap', { kart, lap: event.lap, slot: this.players.indexOf(kart) });
+      }
       if (event?.type === 'finish') newFinishes.push({ kart, time: event.time });
     }
     this.time += dt;
@@ -133,15 +152,21 @@ export class Race {
     for (const { kart } of newFinishes) {
       kart.drift = false;
       kart.boost = 0;
-      if (kart === this.player) {
-        this.setState(STATE.FINISHED);
-        this.emit('finish', { kart, rank: this.standing().indexOf(kart) + 1 });
-      }
+      if (!kart.human) continue;
+      this.emit('finish', {
+        kart, rank: this.standing().indexOf(kart) + 1, slot: this.players.indexOf(kart),
+      });
     }
-    if (wasFinished) {
+    // 双人必须等两名真人都完赛；P1 先冲线时比赛继续，P2 还能跑完。
+    if (this.state === STATE.RACING
+        && this.players.every((kart) => kart.progress.finished !== null)) {
+      this.setState(STATE.FINISHED);
+    }
+    if (this.state === STATE.FINISHED) {
       this.finishWait += dt;
-      if ((this.finishWait > 2.5 && this.karts.every((kart) => kart.progress.finished !== null))
-          || this.finishWait >= 20) this.results();
+      const all = this.karts.every((kart) => kart.progress.finished !== null);
+      const wait = this.mode === MODE.DUO ? 8 : 20;
+      if ((this.finishWait > 2.5 && all) || this.finishWait >= wait) this.results();
     }
   }
 

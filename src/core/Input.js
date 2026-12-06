@@ -1,27 +1,19 @@
-const MOTION_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD',
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyR']);
+import {
+  actionFor, cloneKeymap, controlFrom, DEFAULT_KEYMAP, RESERVED,
+} from './keymap.js';
 
+const MAX_PLAYERS = 2;
+
+// Input 只做三件事：收集物理键、按 keymap 分发、把“录制下一个键”暴露给设置界面。
 export class Input {
-  constructor({ driving, onPause, onHide, onMute }) {
+  constructor({ keymap = DEFAULT_KEYMAP, driving, onPause, onHide, onMute, onKeymapChange }) {
+    this.keymap = cloneKeymap(keymap);
     this.keys = new Set();
-    this.reset = false;
-    window.addEventListener('keydown', (event) => {
-      if (event.code === 'Escape' && !event.repeat) {
-        if (onPause()) event.preventDefault();
-        return;
-      }
-      if (event.code === 'KeyM' && !event.repeat) {
-        onMute();
-        return;
-      }
-      if (!driving() || !MOTION_KEYS.has(event.code)) return;
-      event.preventDefault();
-      if (event.code === 'KeyR') {
-        if (!event.repeat) this.reset = true;
-        return;
-      }
-      this.keys.add(event.code);
-    });
+    this.resets = new Array(MAX_PLAYERS).fill(false);
+    this.humanCount = 1;
+    this.capture = null;
+    this.onKeymapChange = onKeymapChange;
+    window.addEventListener('keydown', (event) => this.down(event, { driving, onPause, onMute }));
     window.addEventListener('keyup', (event) => this.keys.delete(event.code));
     window.addEventListener('blur', () => { this.clear(); onHide(); });
     document.addEventListener('visibilitychange', () => {
@@ -32,21 +24,65 @@ export class Input {
     });
   }
 
-  clear() {
-    this.keys.clear();
-    this.reset = false;
+  down(event, { driving, onPause, onMute }) {
+    if (this.capture) {
+      event.preventDefault();
+      const callback = this.capture;
+      this.capture = null;
+      // 保留键不进入键位表，直接当作取消，避免用户把 Esc/Tab 绑成油门。
+      callback(RESERVED.has(event.code) ? null : event.code);
+      return;
+    }
+    if (event.code === 'Escape' && !event.repeat) {
+      if (onPause()) event.preventDefault();
+      return;
+    }
+    if (event.code === 'KeyM' && !event.repeat) {
+      onMute();
+      return;
+    }
+    if (!driving()) return;
+    for (let player = 0; player < this.humanCount; player++) {
+      const action = actionFor(this.keymap, player, event.code);
+      if (!action) continue;
+      event.preventDefault();
+      if (action === 'reset') {
+        if (!event.repeat) this.resets[player] = true;
+      } else {
+        this.keys.add(event.code);
+      }
+    }
   }
 
-  read() {
-    const keys = this.keys;
-    const reset = this.reset;
-    this.reset = false;
-    return {
-      throttle: Number(keys.has('KeyW') || keys.has('ArrowUp')),
-      brake: Number(keys.has('KeyS') || keys.has('ArrowDown')),
-      steer: Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')),
-      drift: keys.has('Space'),
-      reset,
-    };
+  setPlayers(count) {
+    this.humanCount = Math.max(1, Math.min(MAX_PLAYERS, count));
+  }
+
+  setKeymap(next) {
+    this.keymap = cloneKeymap(next);
+  }
+
+  captureNext(callback) {
+    this.capture = callback;
+  }
+
+  get capturing() {
+    return this.capture !== null;
+  }
+
+  clear() {
+    this.keys.clear();
+    this.resets.fill(false);
+    this.capture = null;
+  }
+
+  read(player = 0) {
+    const reset = this.resets[player];
+    this.resets[player] = false;
+    return controlFrom(this.keys, this.keymap, player, reset);
+  }
+
+  readAll(count = this.humanCount) {
+    return Array.from({ length: count }, (_, player) => this.read(player));
   }
 }

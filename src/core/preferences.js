@@ -1,8 +1,10 @@
 import { DEFAULT_SETTINGS, QUALITY } from '../config.js';
 import { clamp } from './math.js';
+import { sanitizeKeymap } from './keymap.js';
 
 const SETTINGS_KEY = 'neon-rush.settings.v1';
 const RECORD_KEY = 'neon-rush.record.v1';
+const KEYMAP_KEY = 'neon-rush.keymap.v1';
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)) ?? {}; }
@@ -31,6 +33,11 @@ export function loadSettings() {
 
 export const saveSettings = (settings) => save(SETTINGS_KEY, settings);
 export const saveRecord = (record) => save(RECORD_KEY, record);
+export const saveKeymap = (keymap) => save(KEYMAP_KEY, keymap);
+
+export function loadKeymap() {
+  return sanitizeKeymap(read(KEYMAP_KEY));
+}
 
 export function loadRecord() {
   const previous = read(RECORD_KEY);
