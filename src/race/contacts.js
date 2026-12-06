@@ -1,4 +1,4 @@
-import { DRIVE, HALF_WIDTH } from '../config.js';
+import { DRIVE } from '../config.js';
 import { slowOnImpact } from '../vehicles/physics.js';
 
 export function pushOut(a, b, radius, fixed = false) {
@@ -28,7 +28,7 @@ export function pushOut(a, b, radius, fixed = false) {
 export function railContact(kart, track) {
   const { lateral, s, rx, rz } = kart.loc;
   const side = Math.sign(lateral);
-  const limit = HALF_WIDTH + 0.95 - DRIVE.radius;
+  const limit = track.halfWidth(s) + 0.95 - DRIVE.radius;
   if (Math.abs(lateral) <= limit || !track.railing(s, side)) {
     kart.wallContact = false;
     return false;

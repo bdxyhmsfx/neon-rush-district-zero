@@ -13,34 +13,76 @@ import { Districts } from './Districts.js';
 import { KartModel } from './KartModel.js';
 import { Effects } from './Effects.js';
 import { mesh, metal } from './kit.js';
+import { PaperCampus } from './PaperCampus.js';
+import { PaperKart } from './PaperKart.js';
+import { WallwatchWorld } from './WallwatchWorld.js';
+
+const LIGHTING = {
+  neon: {
+    ground: '#17233b', fog: '#13192e', density: 0.00625,
+    sky: 0, air: '#9abfff', bounce: '#523d79', ambient: 2.35,
+    fill: '#ef83ca', fillPower: 0.88, sun: '#bedcff', sunlight: 2.55,
+    pit: '#6aaeff', pitPower: 110,
+  },
+  wallwatch: {
+    ground: '#6e7658', fog: '#d6d0bd', density: 0.0033,
+    sky: 1, air: '#cfe4e4', bounce: '#7e6a50', ambient: 2.15,
+    fill: '#d6a36b', fillPower: 0.62, sun: '#fff1c8', sunlight: 2.45,
+    pit: '#ffe0a0', pitPower: 74,
+  },
+  pingfeng: {
+    ground: '#b8ae8d', fog: '#d5cfaf', density: 0.0031,
+    sky: 2, air: '#fff5d6', bounce: '#a69770', ambient: 1.88,
+    fill: '#dce2b9', fillPower: 0.4, sun: '#fff0cc', sunlight: 1.9,
+    pit: '#fff6cd', pitPower: 0,
+  },
+};
 
 export class Graphics {
   constructor(canvas, race, settings) {
     this.canvas = canvas;
-    this.track = race.track;
+    this.settings = settings;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.19;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2('#13192e', 0.00625);
     // 两台相机常驻，单人时只用 0 号；切双人只是换渲染路径，不重建场景。
     this.rigs = [new CameraRig(), new CameraRig()];
-    this.camera = this.rigs[0].camera;
     this.duo = false;
+    this.fogColor = new THREE.Color();
+    this.setCourse(race);
+  }
+
+  setCourse(race) {
+    if (this.scene) this.disposeCourse();
+    this.track = race.track;
+    const mapId = this.track.course.id;
+    this.theme = LIGHTING[mapId];
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(this.theme.fog, this.theme.density);
     this.environmentTime = 0;
     this.animations = [];
-    this.fogColor = new THREE.Color();
+    this.city = null;
+    this.districts = null;
+    this.campus = null;
+    for (const rig of this.rigs) rig.initialized = false;
     this.lighting();
     this.sky();
-    const ground = mesh(this.scene, new THREE.PlaneGeometry(1650, 1650), metal('#17233b', 0.89, 0.16), 0, -8.45, 0);
+    const ground = mesh(this.scene, new THREE.PlaneGeometry(1650, 1650),
+      metal(this.theme.ground, 0.89, 0.16), 0, -8.45, 0);
     ground.rotation.x = -Math.PI / 2;
     const world = new THREE.Group();
     this.scene.add(world);
-    buildRoad(this.track, world);
-    this.city = new City(world, this.track, this.animations);
-    this.districts = new Districts(world, this.track, race.obstacles, this.animations);
+    if (mapId === 'neon') {
+      buildRoad(this.track, world);
+      this.city = new City(world, this.track, this.animations);
+      this.districts = new Districts(world, this.track, race.obstacles, this.animations);
+    } else if (mapId === 'wallwatch') {
+      new WallwatchWorld(world, this.track, race.obstacles);
+    } else {
+      this.campus = new PaperCampus(world, this.track);
+    }
     this.environmentMaterials = [];
     const lightMaterials = new Map();
     world.traverse((object) => {
@@ -53,17 +95,50 @@ export class Graphics {
       }
       this.environmentMaterials.push({ object, material, simple: lightMaterials.get(material) });
     });
-    this.karts = race.karts.map((kart) => new KartModel(this.scene, kart.driver, kart.index));
+    const Model = this.campus ? PaperKart : KartModel;
+    this.karts = race.karts.map((kart) => new Model(this.scene, kart.driver, kart.index));
     this.effects = new Effects(this.scene);
-    this.applySettings(settings);
+    this.applySettings(this.settings);
+    this.setMode(race);
+  }
+
+  disposeCourse() {
+    const geometries = new Set();
+    const materials = new Set();
+    this.scene.traverse((object) => {
+      if (object.geometry) geometries.add(object.geometry);
+      if (object.material) {
+        for (const material of [object.material].flat()) materials.add(material);
+      }
+      if (object.isInstancedMesh) object.dispose();
+    });
+    for (const { material, simple } of this.environmentMaterials) {
+      materials.add(material);
+      materials.add(simple);
+    }
+    const textures = new Set();
+    for (const material of materials) {
+      for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+      material.dispose();
+    }
+    for (const texture of textures) texture.dispose();
+    for (const geometry of geometries) geometry.dispose();
+    this.sun.shadow.dispose();
+    if (this.composer) {
+      for (const pass of this.composer.passes) pass.dispose();
+      this.composer.dispose();
+      this.composer = null;
+    }
+    this.renderer.renderLists.dispose();
   }
 
   lighting() {
-    this.scene.add(new THREE.HemisphereLight('#9abfff', '#523d79', 2.35));
-    const fill = new THREE.DirectionalLight('#ef83ca', 0.88);
+    const { air, bounce, ambient, fill: tint, fillPower, sun, sunlight, pit, pitPower } = this.theme;
+    this.scene.add(new THREE.HemisphereLight(air, bounce, ambient));
+    const fill = new THREE.DirectionalLight(tint, fillPower);
     fill.position.set(14, 13, -24);
     this.scene.add(fill);
-    this.sun = new THREE.DirectionalLight('#bedcff', 2.55);
+    this.sun = new THREE.DirectionalLight(sun, sunlight);
     this.sun.shadow.camera.left = this.sun.shadow.camera.bottom = -20;
     this.sun.shadow.camera.right = this.sun.shadow.camera.top = 20;
     this.sun.shadow.camera.near = 3;
@@ -71,7 +146,8 @@ export class Graphics {
     this.sun.shadow.normalBias = 0.025;
     this.sun.shadow.bias = -0.001;
     this.scene.add(this.sun, this.sun.target);
-    const pitLight = new THREE.PointLight('#6aaeff', 110, 22, 1.65);
+    if (pitPower === 0) return;
+    const pitLight = new THREE.PointLight(pit, pitPower, 22, 1.65);
     const p = this.track.pose(-11, 2);
     pitLight.position.set(p.x, 4.5, p.z);
     this.scene.add(pitLight);
@@ -80,13 +156,17 @@ export class Graphics {
   sky() {
     const material = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
+      uniforms: { sky: { value: this.theme.sky } },
       vertexShader: 'varying vec3 world; void main() { world = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: [
+        'uniform float sky;',
         'varying vec3 world; void main() { vec3 ray = normalize(world);',
         'float height = clamp(ray.y * 1.8,0.0,1.0);',
         'vec3 color = mix(vec3(.041,.047,.098),vec3(.006,.008,.029),sqrt(height));',
         'float halo = pow(max(0., dot(ray, normalize(vec3(-.32,.15,-.95)))), 9.);',
         'color += vec3(.085,.027,.107) * halo * (1.-height*.8);',
+        'if (sky == 1.) color = mix(vec3(.72,.84,.86),vec3(.09,.38,.76),sqrt(height)) + vec3(.42,.22,.07)*halo;',
+        'if (sky == 2.) color = mix(vec3(.87,.84,.67),vec3(.48,.65,.64),sqrt(height));',
         'gl_FragColor = vec4(color,1.);',
         '#include <tonemapping_fragment>',
         '#include <colorspace_fragment>',
@@ -110,7 +190,8 @@ export class Graphics {
       this.sun.shadow.map = null;
       this.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
     }
-    this.bloomWanted = settings.bloom && quality.shadow > 0 && this.renderer.extensions.has('EXT_color_buffer_float');
+    this.bloomWanted = settings.bloom && !this.campus && quality.shadow > 0
+      && this.renderer.extensions.has('EXT_color_buffer_float');
     if (this.bloomWanted && !this.composer) {
       this.composer = new EffectComposer(this.renderer);
       this.bloom = new UnrealBloomPass(new THREE.Vector2(640, 360), 0.48, 0.58, 0.98);
@@ -120,7 +201,8 @@ export class Graphics {
     }
     // EffectComposer 是整屏全屏四边形，没法裁成左右两半；双人时必须绕过它直接 render。
     this.post = this.bloomWanted && !this.duo;
-    this.city.far.visible = quality.distance > 350;
+    if (this.city) this.city.far.visible = quality.distance > 350;
+    if (this.campus) this.campus.detail.visible = quality.shadow > 0;
     for (const { object, material, simple } of this.environmentMaterials) {
       object.material = quality.shadow === 0 ? simple : material;
     }
@@ -193,16 +275,18 @@ export class Graphics {
     const zone = this.track.district(race.player.loc.s);
     this.fogColor.set(zone.fog);
     this.scene.fog.color.lerp(this.fogColor, clamp(dt * 1.8, 0, 1));
-    this.scene.fog.density = damp(this.scene.fog.density, this.settings.quality === 'low' ? 0.011 : 0.0061, 2, dt);
+    const fogDensity = this.theme.density * (this.settings.quality === 'low' ? 1.6 : 1);
+    this.scene.fog.density = this.campus && menu ? 0.00058
+      : damp(this.scene.fog.density, fogDensity, 2, dt);
     for (const animate of this.animations) animate(this.environmentTime);
-    this.districts.update(race, this.environmentTime);
+    this.districts?.update(race, this.environmentTime);
     this.effects.sync();
+    this.skyDome.position.copy(this.rigs[0].camera.position);
     if (this.post) {
       this.composer.render(Math.max(dt, 0.001));
       return;
     }
     if (!this.duo) {
-      this.skyDome.position.copy(this.rigs[0].camera.position);
       this.renderer.setViewport(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
       this.renderer.setScissorTest(false);
       this.renderer.render(this.scene, this.rigs[0].camera);

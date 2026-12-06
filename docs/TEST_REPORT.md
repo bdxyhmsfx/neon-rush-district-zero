@@ -48,3 +48,27 @@
 - 新增 `tests/e2e/duo.test.js`，在 Edge 中验证模式切换、左右分屏、两名玩家同时加速、改键持久化和无 console error；Chrome 用例仍因本机未安装 Chrome 跳过。
 - 新增截图：[双人倒计时](screenshots/duo-countdown.png)、[双人比赛中](screenshots/duo-race.png)。
 - 双人时绕过 `EffectComposer`，关闭 Bloom，用 scissor 分别渲染左右半屏；单人渲染路径保持不变。
+
+## 三地图合并验证
+
+2026 年 12 月 6 日使用 Windows、Node.js v24.16.0 和 Chrome 158.0.8127.108 测试。
+
+| 范围 | 验证结果 |
+|---|---|
+| 构建 | Vite 生产构建通过，生成静态站点和可直接打开的离线页 |
+| 单元测试 | 23 项通过，覆盖三条赛道的几何和检测门，以及三图各自的单人和双人完赛 |
+| Chrome | 4 项通过，覆盖主页选图、三条赛道的三圈完赛、屏峰环线双人分屏、独立输入、改键、分图记录和正式离线版 |
+| Edge | 已安装的 Edge 未响应本地 DevTools 管道，本轮自动化用例跳过 |
+
+屏峰环线采用约 1463 游戏米的示意校园路网，四辆车在两种模式的模拟比赛中均完成三圈。三图沿用同一套漂移、复位、排名和结算逻辑。
+
+- [纸艺巨城](screenshots/three-maps-wallwatch.png)
+- [零号街区](screenshots/three-maps-neon.png)
+- [屏峰环线](screenshots/three-maps-pingfeng.png)
+- [屏峰环线双人分屏](screenshots/three-maps-pingfeng-duo.png)
+
+## 城墙占道与屏峰首页修复
+
+- 纸艺巨城的近景墙段和塔楼按完整模型占地检查整条环线，移除侵入赛道及路肩的部分。
+- 屏峰首页使用固定俯视镜头，拉开重叠纸面的高度，并在窗口尺寸或画质变化时重绘。
+- 24 项单元测试和 5 项 Chrome 端到端测试通过。验收包括城墙净空、首页前后截图像素一致、窗口缩放及进入比赛。Edge 的自动化用例因本机 DevTools 未响应而跳过。

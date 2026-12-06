@@ -1,4 +1,3 @@
-import { HALF_WIDTH } from '../config.js';
 import { angleDelta, clamp, damp } from '../core/math.js';
 import { COAST, steeringRate } from './physics.js';
 
@@ -32,6 +31,7 @@ export class AIController {
     }
     const profile = this.profile;
     const { s, lateral, onRoad, yaw } = kart.loc;
+    const halfWidth = track.halfWidth(s);
     const turn = Math.abs(track.curvature(s + 7));
     let speed = targetSpeed(track, s, profile);
     this.state = speed < profile.top - 1 ? 'APPROACH_CORNER' : 'FOLLOW_TRACK';
@@ -54,7 +54,8 @@ export class AIController {
     if (leader && onRoad && turn < 0.046 && this.cooldown === 0 && this.passTime === 0) {
       const side = lateral <= leader.loc.lateral ? -1 : 1;
       for (const direction of [side, -side]) {
-        const lane = clamp(leader.loc.lateral + direction * 3.45, -4.8, 4.8);
+        const laneLimit = halfWidth - 2.2;
+        const lane = clamp(leader.loc.lateral + direction * 3.45, -laneLimit, laneLimit);
         const blocked = traffic.some((other) => {
           const distance = track.signedDistance(s, other.loc.s);
           return distance > -4 && distance < 17 && Math.abs(other.loc.lateral - lane) < 2.7;
@@ -91,7 +92,7 @@ export class AIController {
     const mayStart = profile.drift && !recovering && !leader && driftZone && turn > 0.026
       && turn < 0.071 && kart.speed > 16 && Math.abs(lateral) < 2.7 && kart.cooldown === 0;
     const drift = kart.drift
-      ? this.driftTime < (profile.drift === 2 ? 1.55 : 1.15) && Math.abs(lateral) < HALF_WIDTH - 2
+      ? this.driftTime < (profile.drift === 2 ? 1.55 : 1.15) && Math.abs(lateral) < halfWidth - 2
       : Boolean(mayStart && Math.abs(steer) > 0.22);
     this.driftTime = drift ? this.driftTime + dt : 0;
     return {

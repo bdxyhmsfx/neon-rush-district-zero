@@ -1,4 +1,4 @@
-import { DRIVE, DRIVERS, HALF_WIDTH } from '../config.js';
+import { DRIVE, DRIVERS } from '../config.js';
 import { Track } from '../track/Track.js';
 import { AIController } from '../vehicles/AIController.js';
 import { COAST, drive, resetMotion, settleDrift } from '../vehicles/physics.js';
@@ -17,8 +17,9 @@ export class Race {
     this.track = track;
     this.emit = emit;
     this.mode = mode;
-    this.obstacles = [9, 22, 34, 108, this.track.length - 16].flatMap((s) =>
-      [-1, 1].map((side) => ({ ...track.pose(s, side * (HALF_WIDTH + 2.3)), radius: 0.95 })));
+    const propStations = track.course.roadsideProps === false ? [] : [9, 22, 34, 108, track.length - 16];
+    this.obstacles = propStations.flatMap((s) =>
+      [-1, 1].map((side) => ({ ...track.pose(s, side * (track.halfWidth(s) + 2.3)), radius: 0.95 })));
     this.menu();
   }
 
@@ -165,7 +166,7 @@ export class Race {
     if (this.state === STATE.FINISHED) {
       this.finishWait += dt;
       const all = this.karts.every((kart) => kart.progress.finished !== null);
-      const wait = this.mode === MODE.DUO ? 8 : 20;
+      const wait = (this.mode === MODE.DUO ? 8 : 20) * Math.max(1, this.track.length / 900);
       if ((this.finishWait > 2.5 && all) || this.finishWait >= wait) this.results();
     }
   }
@@ -194,6 +195,6 @@ export class Race {
   }
 
   standing() {
-    return rankKarts(this.karts);
+    return rankKarts(this.karts, this.track.gates.length);
   }
 }

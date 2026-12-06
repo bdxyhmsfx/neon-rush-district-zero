@@ -1,21 +1,14 @@
-# 霓虹疾驰 · 零号街区
+# 霓虹疾驰 · 三地图版
 
-**Neon Rush: District Zero** 是《人工智能及其应用》的原创 3D 竞速游戏。2186 年，四辆改装微型电动卡丁车驶入零号街区，在雨后的商业街、数据流隧道、工业港与城市高架争夺三圈赛事冠军。
+这是《人工智能及其应用》小组的 3D 卡丁车竞速游戏。主菜单可切换三条赛道，每张地图均支持单人和本地双人。每场四辆车比赛三圈。
 
-![霓虹疾驰主菜单](docs/screenshots/01-menu.png)
+| 地图 | 单圈约长 | 主要场景 |
+|---|---:|---|
+| 纸艺巨城 | 0.60 公里 | 城门、砖瓦街巷、钟楼和环绕整座城的外墙 |
+| 零号街区 | 0.83 公里 | 霓虹商业街、数据流隧道和都市高架 |
+| 屏峰环线 | 1.46 公里 | 校园南门、图书馆、体育馆、运动场和宿舍区 |
 
-## 校园子项目：屏峰环线
-
-`campus/` 是一个独立的纸艺校园赛车：60 栋浙江工业大学屏峰校区建筑、1.57 km 环线、8 名车手、3 圈比赛。它使用真实校园地图数据、程序化纸艺几何和 Web Audio，不加载照片或外部模型。
-
-~~~powershell
-npm run dev:campus
-npm run build:campus
-npm run preview:campus
-~~~
-
-说明与数据来源见 [`campus/README.md`](campus/README.md)，修订版提示词见 [`campus/PROMPT.md`](campus/PROMPT.md)。
-
+![屏峰环线主菜单](docs/screenshots/three-maps-pingfeng.png)
 
 ## 开始游戏
 
@@ -61,7 +54,7 @@ npm run preview
 | 右 Shift 或 小键盘 0 + 转向 | 高速入弯时漂移 |
 | / 或 小键盘 1 | 回到已经验证的安全路段 |
 
-进弯前减速，再按住空格和转向键。保持实际侧滑，直到右下角的蓄能条显示 `LEVEL 1` 或更高。松开空格即可自动释放脉冲加速。每圈需要按顺序通过八道检测门。游戏设置可调画质、霓虹辉光、镜头震动及音量，浏览器本地保存历史成绩。
+进弯前减速，再按住漂移键和转向键。保持侧滑，直到蓄能条显示 `LEVEL 1` 或更高。松开漂移键释放加速。每圈按顺序通过当前赛道的检测门。游戏设置可调画质、镜头震动及音量，零号街区和纸艺巨城支持辉光。浏览器按地图保存单人成绩，键位和音量在三张地图间共用。
 
 ## 本地双人
 
@@ -69,7 +62,25 @@ npm run preview
 
 打开“设置 → 键位”后点击任意按键，再按下新键即可改键；`Esc` 取消录制，冲突键或系统保留键会被拒绝，“恢复默认键位”可一键还原。键位保存在浏览器的 `neon-rush.keymap.v1` 中。
 
-![本地双人分屏](docs/screenshots/duo-race.png)
+![屏峰环线双人分屏](docs/screenshots/three-maps-pingfeng-duo.png)
+
+## 地图合并
+
+工程以队友上传的本地双人版本为基础。纸艺巨城的赛道点和场景来自组员提供的双地图单页，已整理到 `src/track/wallwatch.js` 和 `src/render/WallwatchWorld.js`。屏峰环线沿用独立版的赛道、立体书和纸艺校园地标，接入三地图版的四车三圈比赛规则。
+
+赛道选择、检测门和地图信息在 `src/track/Track.js` 的 `COURSES` 中配置。屏峰建筑模型使用游戏示意坐标。 [屏峰数据来源](docs/PINGFENG_SOURCES.md)
+
+## 校园子项目 · 屏峰环线
+
+仓库中的 `campus/` 提供队友制作的独立纸艺校园赛车，包含 60 栋浙江工业大学屏峰校区建筑、1.57 公里环线、8 名车手和三圈比赛。场景使用校园地图数据和程序化纸艺几何，音效通过 Web Audio 生成。
+
+~~~powershell
+npm run dev:campus
+npm run build:campus
+npm run preview:campus
+~~~
+
+[校园子项目说明与数据来源](campus/README.md) · [修订版提示词](campus/PROMPT.md)
 
 ## 小组协作
 
@@ -104,8 +115,6 @@ npm run test:browser
 - [AI 开发记录](docs/AI_DEVELOPMENT_LOG.md)
 - [本地双人模式](docs/DUO_MODE.md)
 - [测试报告](docs/TEST_REPORT.md)
-
-课堂展示时可用离线页完成一局，检查教室电脑的画质和扬声器音量。后续版本可在现有路径跟随和计圈系统上增加对手难度档，或者增加个人最佳圈的幽灵车。
 
 ## 原创性
 

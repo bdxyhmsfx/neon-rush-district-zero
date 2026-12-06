@@ -3,8 +3,9 @@ import { STEP } from './config.js';
 import { clamp } from './core/math.js';
 import { Input } from './core/Input.js';
 import { bindKey, resetKeymap } from './core/keymap.js';
-import { loadKeymap, loadRecord, loadSettings, saveKeymap, saveRecord, saveSettings } from './core/preferences.js';
+import { loadCourse, loadKeymap, loadRecord, loadSettings, saveCourse, saveKeymap, saveRecord, saveSettings } from './core/preferences.js';
 import { MODE, Race, STATE } from './race/Race.js';
+import { COURSES, Track } from './track/Track.js';
 import { Graphics } from './render/Graphics.js';
 import { Audio } from './audio/Audio.js';
 import { UI } from './ui/UI.js';
@@ -14,10 +15,12 @@ import { AIController, DEMO_PROFILE } from './vehicles/AIController.js';
 class Game {
   constructor() {
     this.settings = loadSettings();
-    this.record = loadRecord();
+    const linkedMap = new URLSearchParams(location.search).get('map');
+    const mapId = [location.hash.slice(1), linkedMap, loadCourse(), 'neon'].find((id) => Object.hasOwn(COURSES, id));
+    this.record = loadRecord(mapId);
     this.keymap = loadKeymap();
     this.mode = MODE.SOLO;
-    this.race = new Race(undefined, (event, value) => this.event(event, value), { mode: this.mode });
+    this.race = new Race(new Track(COURSES[mapId]), (event, value) => this.event(event, value), { mode: this.mode });
     this.canvas = document.getElementById('view');
     this.audio = new Audio(this.settings);
     this.ui = new UI(this.race.track, (action) => this.action(action), (key) => this.applySetting(key),
@@ -49,6 +52,23 @@ class Game {
       document.getElementById('error-screen').hidden = false;
     });
     requestAnimationFrame(this.raf);
+  }
+
+  setCourse(mapId) {
+    if (this.race.state !== STATE.MENU || this.race.track.course.id === mapId || !Object.hasOwn(COURSES, mapId)) return;
+    const race = new Race(new Track(COURSES[mapId]), undefined, { mode: this.mode });
+    this.graphics.setCourse(race);
+    race.emit = (event, value) => this.event(event, value);
+    this.race = race;
+    this.record = loadRecord(mapId);
+    this.ui.setTrack(race.track);
+    this.event('state', race.state);
+    saveCourse(mapId);
+    if (new URLSearchParams(location.search).has('map') || Object.hasOwn(COURSES, location.hash.slice(1))) {
+      const url = new URL(location.href);
+      url.hash = mapId;
+      history.replaceState(null, '', url);
+    }
   }
 
   applySetting(key) {
@@ -97,6 +117,10 @@ class Game {
   action(action) {
     this.audio.unlock();
     this.audio.play('click');
+    if (action.startsWith('map-')) {
+      this.setCourse(action.slice(4));
+      return;
+    }
     switch (action) {
       case 'start':
       case 'restart':
@@ -216,7 +240,7 @@ class Game {
         if (this.race.mode === MODE.SOLO && value.slot === 0) {
           this.record.time = Math.min(this.record.time ?? Infinity, value.kart.progress.finished);
           this.record.lap = Math.min(this.record.lap ?? Infinity, value.kart.progress.best);
-          saveRecord(this.record);
+          saveRecord(this.record, this.race.track.course.id);
         }
         break;
     }
@@ -259,7 +283,8 @@ class Game {
     } else {
       this.accumulator = 0;
     }
-    if (!paused || this.race.state === STATE.MENU || this.dirty) {
+    const animatedMenu = this.race.state === STATE.MENU && this.race.track.course.id !== 'pingfeng';
+    if (!paused || animatedMenu || this.dirty) {
       this.paint(dt, paused ? 1 : this.accumulator / STEP);
     }
   }
@@ -298,7 +323,8 @@ try {
         const { race, graphics, rendered } = game;
         return {
           state: race.state, countdown: race.countdown, time: race.time, rendered,
-          mode: race.mode, views: graphics.duo ? 2 : 1,
+          mode: race.mode, map: race.track.course.id, views: graphics.duo ? 2 : 1,
+          gates: race.track.gates.length,
           length: race.track.length, quality: game.settings.quality, bloom: graphics.post,
           drawCalls: graphics.renderer.info.render.calls,
           buffer: [graphics.canvas.width, graphics.canvas.height], record: game.record,

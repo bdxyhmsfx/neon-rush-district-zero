@@ -1,7 +1,8 @@
-import { HALF_WIDTH, LAPS } from '../config.js';
+import { LAPS } from '../config.js';
 import { clamp } from '../core/math.js';
 import { ACTION_LABELS, keyLabel, PLAYERS, PLAYER_NAMES } from '../core/keymap.js';
 import { STATE } from '../race/Race.js';
+import { COURSES, Track } from '../track/Track.js';
 import { boostLevel } from '../vehicles/physics.js';
 
 const byId = (id) => document.getElementById(id);
@@ -19,6 +20,7 @@ export function formatTime(seconds) {
 class MiniMap {
   constructor(canvas, track) {
     this.ctx = canvas.getContext('2d');
+    this.color = track.course.color;
     const points = track.points;
     const xs = points.map((p) => p.x);
     const zs = points.map((p) => p.z);
@@ -55,9 +57,9 @@ class MiniMap {
     ctx.strokeStyle = '#07131f';
     ctx.stroke(this.path);
     ctx.lineWidth = 4.2;
-    ctx.strokeStyle = '#60bad0';
+    ctx.strokeStyle = this.color;
     ctx.shadowBlur = 10;
-    ctx.shadowColor = '#28cfe7';
+    ctx.shadowColor = this.color;
     ctx.stroke(this.path);
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#f5fdff';
@@ -91,10 +93,14 @@ function sideNodes(root, index) {
 
 export class UI {
   constructor(track, action, applySettings, settings, { keymap = null, onBind = () => {} } = {}) {
-    this.track = track;
     this.node = Object.fromEntries(globalSlots.map((id) => [id, byId(id)]));
     this.sides = [...document.querySelectorAll('.hud-side')].map((root, index) => sideNodes(root, index));
-    this.maps = this.sides.map((side) => new MiniMap(side.mapCanvas, track));
+    this.mapButtons = [...document.querySelectorAll('[data-action^="map-"]')];
+    for (const button of this.mapButtons) {
+      const id = button.dataset.action.slice(4);
+      const preview = id === track.course.id ? track : new Track(COURSES[id]);
+      new MiniMap(button.querySelector('canvas'), preview).draw([]);
+    }
     this.messages = [null, null];
     this.lastRank = ['', ''];
     this.lastSector = ['', ''];
@@ -129,8 +135,31 @@ export class UI {
         applySettings(name);
       });
     }
-    this.updateSettings();
+    this.setTrack(track);
     if (keymap) this.setKeymap(keymap);
+  }
+
+  setTrack(track) {
+    this.track = track;
+    const course = track.course;
+    this.maps = this.sides.map((side) => new MiniMap(side.mapCanvas, track));
+    this.lastRank = ['', ''];
+    this.lastSector = ['', ''];
+    document.body.dataset.map = course.id;
+    document.title = course.name + ' · ' + course.subtitle;
+    byId('game').setAttribute('aria-label', document.title);
+    byId('map-brand').textContent = course.brand;
+    byId('map-event').textContent = course.event;
+    byId('map-heading').textContent = course.heading[0];
+    byId('map-heading-accent').textContent = course.heading[1];
+    byId('map-name').textContent = course.name;
+    byId('map-subtitle').textContent = course.subtitle;
+    byId('map-length').textContent = (track.length / 1000).toFixed(2) + ' 公里';
+    for (const name of document.querySelectorAll('.map-name')) name.textContent = course.title;
+    for (const button of this.mapButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.action === 'map-' + course.id));
+    }
+    this.updateSettings();
   }
 
   updateSettings() {
@@ -141,7 +170,7 @@ export class UI {
     }
     byId('quality').value = this.settings.quality;
     byId('bloom').checked = this.settings.bloom;
-    byId('bloom').disabled = this.settings.quality === 'low';
+    byId('bloom').disabled = this.settings.quality === 'low' || this.track.course.id === 'pingfeng';
     byId('shake').checked = this.settings.shake;
     for (const button of document.querySelectorAll('.mute')) {
       button.textContent = this.settings.muted ? '音效关闭' : '音效开启';
@@ -265,7 +294,7 @@ export class UI {
         this.showMessage(side, this.messages[i].main, this.messages[i].sub, 'toast');
       } else if (kart.wrongWay > 0.75) {
         this.showMessage(side, '逆向行驶', '掉头返回赛道或按复位键', 'hazard');
-      } else if (kart.loc.distance > HALF_WIDTH + 3.5) {
+      } else if (kart.loc.distance > race.track.halfWidth(kart.loc.s) + 3.5) {
         this.showMessage(side, '驶离赛道', '返回道路或按复位键', 'hazard');
       } else {
         side.message.hidden = true;

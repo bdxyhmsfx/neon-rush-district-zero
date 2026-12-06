@@ -23,7 +23,7 @@ export function canvasTexture(width, height, draw) {
   return texture;
 }
 
-export function mesh(parent, geometry, material, x, y, z, yaw = 0) {
+export function mesh(parent, geometry, material, x = 0, y = 0, z = 0, yaw = 0) {
   const item = new THREE.Mesh(geometry, material);
   item.position.set(x, y, z);
   item.rotation.y = -yaw;

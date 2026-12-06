@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { HALF_WIDTH } from '../config.js';
 import { angleDelta, clamp, damp } from '../core/math.js';
+
+const DRIVING_NEAR = 0.13;
+const CAMPUS_OVERVIEW_NEAR = 80;
 
 // 相机逻辑从 Graphics 里抽出来，才能一人一台；参数差异只留在 split 上。
 export class CameraRig {
   constructor() {
-    this.camera = new THREE.PerspectiveCamera(63, 1, 0.13, 920);
+    this.camera = new THREE.PerspectiveCamera(63, 1, DRIVING_NEAR, 920);
     this.target = new THREE.Vector3();
     this.idealTarget = new THREE.Vector3();
     this.idealPosition = new THREE.Vector3();
@@ -35,13 +37,18 @@ export class CameraRig {
     const finishing = kart.progress.finished !== null;
     let heading = kart.yaw;
     if (kart.drift && speed > 4) heading += angleDelta(Math.atan2(kart.vx, -kart.vz), heading) * 0.59;
-    const snap = !this.initialized || kart.resetFlash > 0.48
+    const campusOverview = menu && track.course.id === 'pingfeng';
+    const snap = campusOverview || !this.initialized || kart.resetFlash > 0.48
       || Math.hypot(this.camera.position.x - x, this.camera.position.z - z) > 19;
     if (snap) this.cameraYaw = heading;
     this.cameraYaw += angleDelta(heading, this.cameraYaw) * (1 - Math.exp(-dt * 5));
     const fx = Math.sin(this.cameraYaw);
     const fz = -Math.cos(this.cameraYaw);
-    if (menu) {
+    if (campusOverview) {
+      const wide = this.camera.aspect > 1.24;
+      this.idealPosition.set(wide ? 248 : 275, 424, wide ? 548 : 600);
+      this.idealTarget.set(wide ? -54 : 14, wide ? -9 : -28, 1);
+    } else if (menu) {
       const orbit = 0.45 * Math.sin(environmentTime * 0.21);
       this.idealPosition.set(x + fx * (4.1 + orbit) - fz * 5.9, 2.33, z + fz * (4.1 + orbit) + fx * 5.9);
       this.idealTarget.set(x - fx * 2.65 - fz * 1.32, 1.25, z - fz * 2.65 + fx * 1.32);
@@ -58,7 +65,8 @@ export class CameraRig {
     if (!menu) {
       // 限制插值后的实际镜头位置，避免急弯时穿过隧道内墙。
       const projection = track.project(this.camera.position.x, this.camera.position.z, kart.loc.index);
-      const maxLateral = track.railing(projection.s, Math.sign(projection.lateral)) ? HALF_WIDTH - 0.75 : HALF_WIDTH + 1.8;
+      const width = track.halfWidth(projection.s);
+      const maxLateral = track.railing(projection.s, Math.sign(projection.lateral)) ? width - 0.75 : width + 1.8;
       const shift = projection.lateral - clamp(projection.lateral, -maxLateral, maxLateral);
       this.camera.position.x -= projection.rx * shift;
       this.camera.position.z -= projection.rz * shift;
@@ -68,9 +76,12 @@ export class CameraRig {
     }
     this.camera.lookAt(this.target);
     const base = menu ? 48 : this.split ? 70 : 63;
-    const goalFov = menu ? 48 : base + speed * (this.split ? 0.045 : 0.075) + (kart.boost > 0 ? 8.3 : 0);
-    const fov = this.initialized ? damp(this.camera.fov, goalFov, 4.5, dt) : goalFov;
-    if (Math.abs(fov - this.camera.fov) > 0.015) {
+    const goalFov = campusOverview ? (this.camera.aspect > 1.24 ? 53 : 59)
+      : menu ? 48 : base + speed * (this.split ? 0.045 : 0.075) + (kart.boost > 0 ? 8.3 : 0);
+    const near = campusOverview ? CAMPUS_OVERVIEW_NEAR : DRIVING_NEAR;
+    const fov = campusOverview || !this.initialized ? goalFov : damp(this.camera.fov, goalFov, 4.5, dt);
+    if (near !== this.camera.near || Math.abs(fov - this.camera.fov) > 0.015) {
+      this.camera.near = near;
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }

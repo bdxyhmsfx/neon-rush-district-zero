@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#080c18">
     <title>霓虹疾驰 · 零号街区</title>
   </head>
-  <body data-state="menu" data-mode="solo">
+  <body data-state="menu" data-mode="solo" data-map="neon">
     <main id="game" aria-label="霓虹疾驰 · 零号街区">
       <canvas id="view" aria-label="三维竞速画面" tabindex="-1"></canvas>
       <div class="screen-grain" aria-hidden="true"></div>
@@ -14,13 +14,28 @@
       <section id="home" aria-label="主菜单">
         <header class="masthead">
           <span class="district-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span>DISTRICT ZERO GP</span>
+          <span id="map-brand">DISTRICT ZERO GP</span>
           <button class="icon-button mute" type="button" data-action="mute">音效开启</button>
         </header>
         <div class="home-content">
-          <p class="event-name"><span></span> 零号街区环线</p>
-          <h1><span>NEON</span><em>RUSH</em><strong>霓虹疾驰<span>零号街区</span></strong></h1>
-          <div class="home-info"><span>3 圈竞速</span><span>4 辆赛车</span><span>7 个赛段</span></div>
+          <p class="event-name"><span aria-hidden="true"></span><b id="map-event">零号街区环线</b></p>
+          <h1><span id="map-heading">NEON</span><em id="map-heading-accent">RUSH</em>
+            <strong><span id="map-name">霓虹疾驰</span><span id="map-subtitle">零号街区</span></strong></h1>
+          <div class="home-info"><span>3 圈竞速</span><span>4 辆赛车</span><span id="map-length"></span></div>
+          <div class="map-select" role="group" aria-label="选择赛道">
+            <button class="map-button" type="button" data-action="map-wallwatch" aria-pressed="false">
+              <canvas width="128" height="88" aria-hidden="true"></canvas>
+              <span><strong>纸艺巨城</strong><small>WALLWATCH</small></span>
+            </button>
+            <button class="map-button" type="button" data-action="map-neon" aria-pressed="true">
+              <canvas width="128" height="88" aria-hidden="true"></canvas>
+              <span><strong>零号街区</strong><small>NEON RUSH</small></span>
+            </button>
+            <button class="map-button" type="button" data-action="map-pingfeng" aria-pressed="false">
+              <canvas width="128" height="88" aria-hidden="true"></canvas>
+              <span><strong>屏峰环线</strong><small>PINGFENG CAMPUS</small></span>
+            </button>
+          </div>
           <div class="mode-select" role="group" aria-label="比赛模式">
             <button class="mode-button" type="button" data-action="mode-solo" aria-pressed="true">单人竞速</button>
             <button class="mode-button" type="button" data-action="mode-duo" aria-pressed="false">本地双人</button>
@@ -56,7 +71,7 @@
           </div>
           <div class="hud-bottom">
             <div class="map-slab slab">
-              <span>零号街区环线</span><canvas class="mini-map" width="332" height="192" aria-label="玩家一赛道小地图"></canvas>
+              <span class="map-name">零号街区</span><canvas class="mini-map" width="332" height="192" aria-label="玩家一赛道小地图"></canvas>
             </div>
             <div class="speed slab speed-panel">
               <div class="speed-header"><span>速度</span><span class="drive-label">前进</span></div>
@@ -85,7 +100,7 @@
           </div>
           <div class="hud-bottom">
             <div class="map-slab slab">
-              <span>零号街区环线</span><canvas class="mini-map" width="332" height="192" aria-label="玩家二赛道小地图"></canvas>
+              <span class="map-name">零号街区</span><canvas class="mini-map" width="332" height="192" aria-label="玩家二赛道小地图"></canvas>
             </div>
             <div class="speed slab speed-panel">
               <div class="speed-header"><span>速度</span><span class="drive-label">前进</span></div>

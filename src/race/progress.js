@@ -15,7 +15,7 @@ export function crossingFraction(gate, x0, z0, x1, z1) {
   const x = x0 + (x1 - x0) * fraction;
   const z = z0 + (z1 - z0) * fraction;
   const lateral = (x - gate.x) * gate.rx + (z - gate.z) * gate.rz;
-  return Math.abs(lateral) <= HALF_WIDTH ? fraction : null;
+  return Math.abs(lateral) <= (gate.halfWidth ?? HALF_WIDTH) ? fraction : null;
 }
 
 export function updateProgress(kart, track, tickStart, dt) {
@@ -58,19 +58,19 @@ export function updateProgress(kart, track, tickStart, dt) {
   return { type: 'lap', lap: progress.laps + 1 };
 }
 
-export function rankKarts(karts) {
+export function rankKarts(karts, gateCount = 8) {
   return [...karts].sort((a, b) => {
     const pa = a.progress;
     const pb = b.progress;
     if (pa.finished !== null || pb.finished !== null) {
       return (pa.finished ?? Infinity) - (pb.finished ?? Infinity) || a.index - b.index;
     }
-    return pb.laps - pa.laps || sector(pb) - sector(pa)
+    return pb.laps - pa.laps || sector(pb, gateCount) - sector(pa, gateCount)
       || pb.verified - pa.verified || a.index - b.index;
   });
 }
 
-function sector(progress) {
+function sector(progress, gateCount) {
   if (!progress.started) return -1;
-  return (progress.next + 7) % 8;
+  return (progress.next + gateCount - 1) % gateCount;
 }

@@ -128,6 +128,70 @@ h1 strong span {
 }
 .home-info { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .8rem; color: #bae0ee; margin: 0 0 21px 3px; }
 .home-info span + span::before { content: "·"; margin-right: 15px; color: var(--cyan); }
+h1 > strong #map-name { color: inherit; font: inherit; padding: 0; border: 0; margin: 0; }
+.map-select {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  width: min(100%, 558px);
+  margin: 0 0 10px 3px;
+}
+.map-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 4px 8px 4px 3px;
+  border: 1px solid var(--line);
+  background: #071322df;
+  text-align: left;
+  color: var(--ice);
+}
+.map-button canvas { width: 48px; height: auto; flex: 0 1 48px; min-width: 0; }
+.map-button strong, .map-button small { display: block; }
+.map-button strong { font-size: .83rem; white-space: nowrap; }
+.map-button small { color: var(--muted); font: 650 .58rem var(--mono); margin-top: 3px; }
+.map-button:hover, .map-button[aria-pressed="true"] { border-color: var(--cyan); }
+.map-button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--cyan); }
+.map-button[aria-pressed="true"] small { color: var(--cyan); }
+
+body[data-map="wallwatch"] {
+  --cyan: #f0c97c;
+  --ice: #fff0d1;
+  --muted: #d6c6a8;
+  --line: #dabb7877;
+}
+body[data-map="pingfeng"] {
+  --cyan: #d0e3ad;
+  --ice: #fff5d7;
+  --muted: #d7d6b9;
+  --line: #c7d4a977;
+}
+body[data-map="wallwatch"] #home::before {
+  background: linear-gradient(90deg, #181108de, #20190ca0 35%, transparent 79%),
+    linear-gradient(0deg, #211810a0, transparent 46%, #1a151057);
+}
+body[data-map="pingfeng"] #home::before {
+  background: linear-gradient(90deg, #17221aee, #2835239c 35%, transparent 72%),
+    linear-gradient(0deg, #24291e8c, transparent 44%, #222b1f66);
+}
+body:is([data-map="wallwatch"], [data-map="pingfeng"]) :is(.event-name, .home-info) { color: var(--ice); }
+body:is([data-map="wallwatch"], [data-map="pingfeng"]) h1 > em { color: var(--cyan); }
+body[data-map="pingfeng"] .vehicle-tag { display: none; }
+
+@media (max-width: 590px) {
+  #home .home-content { width: 88vw; left: 5vw; }
+  .map-button { flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; padding: 4px 6px; }
+  .map-button canvas { width: 48px; flex-basis: auto; }
+  .map-button small { margin-top: 2px; }
+  #home .vehicle-tag, #home .home-footer { display: none; }
+}
+@media (max-height: 690px) {
+  #home h1 { font-size: clamp(3.5rem, 13vh, 6.9rem); }
+  #home .event-name { margin-bottom: 13px; }
+  #home .home-footer { bottom: 12px; }
+}
 .menu-actions { width: min(100%, 365px); display: grid; gap: 10px; }
 .button {
   min-height: 42px;

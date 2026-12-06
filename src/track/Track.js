@@ -1,5 +1,7 @@
 import { HALF_WIDTH } from '../config.js';
 import { angleDelta, clamp, lerp, wrap } from '../core/math.js';
+import { PINGFENG_COURSE } from './pingfeng.js';
+import { WALLWATCH_DISTRICTS, WALLWATCH_POINTS } from './wallwatch.js';
 
 // 顺时针的街区环线。赛道坐标以米为单位，驾驶使用同一水平面。
 const POINTS = [
@@ -22,6 +24,38 @@ const DISTRICTS = [
 
 const GATE_NODES = [0, 2, 4, 9, 11, 12, 16, 21];
 
+export const COURSES = Object.freeze({
+  wallwatch: {
+    id: 'wallwatch', title: '纸艺巨城', event: '第六章 · 纸艺巨城', brand: 'WALLWATCH GP',
+    heading: ['WALL', 'WATCH'], name: '城墙守望', subtitle: '第六章',
+    color: '#e9bd70', points: WALLWATCH_POINTS, districts: WALLWATCH_DISTRICTS,
+    gateNodes: [0, 8, 20, 30, 40, 54, 84], continuousRails: true,
+  },
+  neon: {
+    id: 'neon', title: '零号街区', event: '零号街区环线', brand: 'DISTRICT ZERO GP',
+    heading: ['NEON', 'RUSH'], name: '霓虹疾驰', subtitle: '零号街区',
+    color: '#72f4ff', points: POINTS, districts: DISTRICTS, gateNodes: GATE_NODES,
+  },
+  pingfeng: {
+    id: 'pingfeng', title: '屏峰环线', event: '纸艺校园 · 示意地图', brand: 'PINGFENG CAMPUS GP',
+    heading: ['PAPER', 'KART'], name: '屏峰纸艺竞速', subtitle: '屏峰环线',
+    color: '#c4dba6', points: PINGFENG_COURSE.plan,
+    districts: PINGFENG_COURSE.districts.map(({ name, en, ...district }) =>
+      ({ ...district, title: name, label: en.toUpperCase(), fog: '#d5cfaf' })),
+    checkpoints: PINGFENG_COURSE.checkpoints, variableWidth: true, continuousRails: true,
+    roadsideProps: false,
+  },
+});
+
+function paperCurve(a, b, c, d, t) {
+  const component = (axis) => {
+    const [p0, p1, p2, p3] = [a[axis], b[axis], c[axis], d[axis]];
+    return p1 + 0.5 * ((p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+      + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  };
+  return { x: component(0), z: component(1) };
+}
+
 // Catmull–Rom 插值的参数间隔按弦长的平方根计算，减少长短相邻段过冲。
 function curvePoint(a, b, c, d, t) {
   const ab = Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1]));
@@ -41,19 +75,22 @@ function curvePoint(a, b, c, d, t) {
 }
 
 export class Track {
-  constructor() {
+  constructor(course = COURSES.neon) {
+    this.course = course;
+    const { points, districts, checkpoints, gateNodes, variableWidth } = course;
+    const interpolate = variableWidth ? paperCurve : curvePoint;
+    const resolution = variableWidth ? 24 : 42;
     const dense = [];
     const nodeDistances = [];
     let length = 0;
-    for (let i = 0; i <= POINTS.length; i++) {
-      for (let j = 0; j < 42; j++) {
-        const point = curvePoint(POINTS[wrap(i - 1, POINTS.length)], POINTS[i % POINTS.length],
-          POINTS[(i + 1) % POINTS.length], POINTS[(i + 2) % POINTS.length], j / 42);
+    for (let i = 0; i <= points.length; i++) {
+      const neighbours = [-1, 0, 1, 2].map((offset) => points[wrap(i + offset, points.length)]);
+      for (let j = 0; j < (i === points.length ? 1 : resolution); j++) {
+        const point = interpolate(...neighbours, j / resolution);
         const last = dense.at(-1);
         if (last) length += Math.hypot(point.x - last.x, point.z - last.z);
         dense.push({ ...point, s: length });
         if (j === 0) nodeDistances.push(length);
-        if (i === POINTS.length) break;
       }
     }
     this.length = length;
@@ -74,11 +111,12 @@ export class Track {
       const b = this.points[(i + 1) % this.count];
       point.yaw = Math.atan2(b.x - a.x, a.z - b.z);
     }
-    this.districts = DISTRICTS.map((region, i) => ({
+    this.districts = districts.map((region, i) => ({
       ...region, start: nodeDistances[region.node],
-      end: i === DISTRICTS.length - 1 ? length : nodeDistances[DISTRICTS[i + 1].node],
+      end: i === districts.length - 1 ? length : nodeDistances[districts[i + 1].node],
     }));
-    this.gates = GATE_NODES.map((node) => this.pose(nodeDistances[node]));
+    const gateDistances = checkpoints?.map((fraction) => fraction * length) ?? gateNodes.map((node) => nodeDistances[node]);
+    this.gates = gateDistances.map((s) => ({ ...this.pose(s), halfWidth: this.halfWidth(s) }));
   }
 
   distanceAhead(from, to) {
@@ -113,6 +151,16 @@ export class Track {
     return this.districts.find((zone) => s < zone.end) ?? this.districts.at(-1);
   }
 
+  halfWidth(s) {
+    if (!this.course.variableWidth) return HALF_WIDTH;
+    const distance = wrap(s, this.length);
+    const index = this.districts.findIndex((zone) => distance < zone.end);
+    const zone = this.districts[index];
+    const previous = this.districts[wrap(index - 1, this.districts.length)];
+    const t = clamp((distance - zone.start) / 15, 0, 1);
+    return lerp(previous.width, zone.width, t * t * (3 - 2 * t)) / 2;
+  }
+
   project(x, z, hint = null) {
     const local = hint !== null;
     const begin = local ? hint - 17 : 0;
@@ -136,10 +184,11 @@ export class Track {
     }
     const pose = this.pose((bestIndex + bestT) * this.spacing);
     const lateral = (x - pose.x) * pose.rx + (z - pose.z) * pose.rz;
-    return { ...pose, lateral, distance: Math.sqrt(bestDistance), onRoad: bestDistance <= HALF_WIDTH ** 2 };
+    return { ...pose, lateral, distance: Math.sqrt(bestDistance), onRoad: bestDistance <= this.halfWidth(pose.s) ** 2 };
   }
 
   railing(s, side) {
+    if (this.course.continuousRails) return true;
     const { key, start, end } = this.district(s);
     if (key === 'tunnel' || key === 'sky') return true;
     if (key === 'core') return side < 0 || (s > start + 11 && s < end - 14);

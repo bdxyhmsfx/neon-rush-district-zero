@@ -5,6 +5,7 @@ import { sanitizeKeymap } from './keymap.js';
 const SETTINGS_KEY = 'neon-rush.settings.v1';
 const RECORD_KEY = 'neon-rush.record.v1';
 const KEYMAP_KEY = 'neon-rush.keymap.v1';
+const COURSE_KEY = 'neon-rush.course.v1';
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)) ?? {}; }
@@ -32,14 +33,17 @@ export function loadSettings() {
 }
 
 export const saveSettings = (settings) => save(SETTINGS_KEY, settings);
-export const saveRecord = (record) => save(RECORD_KEY, record);
+const recordKey = (mapId) => mapId === 'neon' ? RECORD_KEY : RECORD_KEY + '.' + mapId;
+export const saveRecord = (record, mapId = 'neon') => save(recordKey(mapId), record);
 export const saveKeymap = (keymap) => save(KEYMAP_KEY, keymap);
+export const loadCourse = () => read(COURSE_KEY).id;
+export const saveCourse = (id) => save(COURSE_KEY, { id });
 
 export function loadKeymap() {
   return sanitizeKeymap(read(KEYMAP_KEY));
 }
 
-export function loadRecord() {
-  const previous = read(RECORD_KEY);
+export function loadRecord(mapId = 'neon') {
+  const previous = read(recordKey(mapId));
   return { time: validTime(previous.time), lap: validTime(previous.lap) };
 }
