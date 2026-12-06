@@ -351,7 +351,7 @@ export class Districts {
   }
 
   update(race, time) {
-    const complete = race.player.progress.finished !== null;
+    const complete = race.players.every((kart) => kart.progress.finished !== null);
     const state = race.state === 'paused' ? race.resumeState : race.state;
     const running = state === 'racing' && race.time < 1.7;
     for (const [i, lamp] of this.signal.entries()) {

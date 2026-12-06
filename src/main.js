@@ -2,8 +2,9 @@ import './styles/main.css';
 import { STEP } from './config.js';
 import { clamp } from './core/math.js';
 import { Input } from './core/Input.js';
-import { loadRecord, loadSettings, saveRecord, saveSettings } from './core/preferences.js';
-import { Race, STATE } from './race/Race.js';
+import { bindKey, resetKeymap } from './core/keymap.js';
+import { loadKeymap, loadRecord, loadSettings, saveKeymap, saveRecord, saveSettings } from './core/preferences.js';
+import { MODE, Race, STATE } from './race/Race.js';
 import { Graphics } from './render/Graphics.js';
 import { Audio } from './audio/Audio.js';
 import { UI } from './ui/UI.js';
@@ -14,23 +15,28 @@ class Game {
   constructor() {
     this.settings = loadSettings();
     this.record = loadRecord();
-    this.race = new Race(undefined, (event, value) => this.event(event, value));
+    this.keymap = loadKeymap();
+    this.mode = MODE.SOLO;
+    this.race = new Race(undefined, (event, value) => this.event(event, value), { mode: this.mode });
     this.canvas = document.getElementById('view');
     this.audio = new Audio(this.settings);
-    this.ui = new UI(this.race.track, (action) => this.action(action), (key) => this.applySetting(key), this.settings);
+    this.ui = new UI(this.race.track, (action) => this.action(action), (key) => this.applySetting(key),
+      this.settings, { keymap: this.keymap, onBind: (player, action) => this.beginBind(player, action) });
     this.graphics = new Graphics(this.canvas, this.race, this.settings);
     this.input = new Input({
+      keymap: this.keymap,
       driving: () => [STATE.COUNTDOWN, STATE.RACING].includes(this.race.state),
       onPause: () => this.togglePause(),
       onHide: () => this.race.pause(),
       onMute: () => this.action('mute'),
     });
+    this.input.setPlayers(this.race.humanCount);
     this.previous = performance.now();
     this.accumulator = 0;
     this.rendered = 0;
     this.manual = false;
     this.dirty = true;
-    this.chargeLevel = 0;
+    this.chargeLevels = [0, 0];
     this.raf = (now) => this.frame(now);
     this.ui.state(this.race, this.record);
     window.addEventListener('resize', () => {
@@ -49,7 +55,42 @@ class Game {
     saveSettings(this.settings);
     this.ui.updateSettings();
     this.audio.apply();
-    if (key === 'quality' || key === 'bloom') this.graphics.applySettings(this.settings);
+    if (key === 'quality' || key === 'bloom') {
+      this.graphics.applySettings(this.settings);
+      this.graphics.setMode(this.race);
+    }
+    this.dirty = true;
+  }
+
+  beginBind(player, action) {
+    this.input.captureNext((code) => {
+      if (code === null) {
+        this.ui.cancelBind();
+        return;
+      }
+      const result = bindKey(this.keymap, player, action, code);
+      if (result.error) {
+        this.ui.setKeymap(this.keymap);
+        this.ui.setBindingHint(result.error);
+        return;
+      }
+      this.keymap = result.keymap;
+      saveKeymap(this.keymap);
+      this.input.setKeymap(this.keymap);
+      this.ui.setKeymap(this.keymap);
+    });
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    this.race.mode = mode;
+    this.ui.setModeSelection(mode);
+    if (this.race.state === STATE.MENU) {
+      this.race.prepare();
+      // 重排发车格后同步首页文案，避免“本地双人”还显示着单人最快纪录。
+      this.ui.state(this.race, this.record);
+    }
+    // 主菜单暂停刷新，切换模式后必须手动标脏才会重绘左右分屏预览。
     this.dirty = true;
   }
 
@@ -60,7 +101,7 @@ class Game {
       case 'start':
       case 'restart':
         this.ui.closeDialog();
-        this.race.start();
+        this.race.start(this.mode);
         this.canvas.focus();
         break;
       case 'resume':
@@ -68,6 +109,15 @@ class Game {
         this.canvas.focus();
         break;
       case 'menu': this.race.menu(); break;
+      case 'mode-solo': this.setMode(MODE.SOLO); break;
+      case 'mode-duo': this.setMode(MODE.DUO); break;
+      case 'reset-keys':
+        this.keymap = resetKeymap(this.keymap, 'p1');
+        this.keymap = resetKeymap(this.keymap, 'p2');
+        saveKeymap(this.keymap);
+        this.input.setKeymap(this.keymap);
+        this.ui.setKeymap(this.keymap);
+        break;
       case 'mute':
         this.settings.muted = !this.settings.muted;
         this.applySetting('muted');
@@ -81,6 +131,11 @@ class Game {
   }
 
   togglePause() {
+    if (this.input?.capturing) {
+      this.input.capture = null;
+      this.ui.cancelBind();
+      return true;
+    }
     if (this.ui.closeDialog()) return true;
     if (this.race.state === STATE.PAUSED) {
       this.race.resume();
@@ -92,18 +147,28 @@ class Game {
     return before !== this.race.state;
   }
 
+  slotOf(kart) {
+    return this.race.players.indexOf(kart);
+  }
+
+  panOf(slot) {
+    return slot === 1 ? 0.45 : slot === 0 ? -0.45 : 0;
+  }
+
   event(type, value) {
     if (!this.ui) return;
     switch (type) {
       case 'state':
         this.dirty = true;
         if (value !== STATE.RACING) this.input?.clear();
+        this.input?.setPlayers(this.race.humanCount);
         if (value === STATE.COUNTDOWN || value === STATE.MENU) {
           this.graphics.effects.clear();
-          this.chargeLevel = 0;
+          this.chargeLevels = [0, 0];
           document.body.dataset.boost = 'false';
         }
-        if (value === STATE.PAUSED || value === STATE.RESULTS) this.audio.update(this.race.player, false);
+        if (value === STATE.PAUSED || value === STATE.RESULTS) this.audio.update(this.race.players, false);
+        this.graphics.setMode(this.race);
         this.ui.state(this.race, this.record);
         if (value === STATE.PAUSED) document.querySelector('[data-action="resume"]').focus();
         if (value === STATE.RESULTS) document.querySelector('#results [data-action="restart"]').focus();
@@ -113,55 +178,68 @@ class Game {
         this.audio.play('go');
         this.ui.announce('GO!', '开始比赛', 0.9);
         break;
-      case 'boost':
-        if (value.kart === this.race.player) {
-          this.audio.play('boost', value.level);
-          this.ui.announce('ENERGY BOOST', '脉冲加速 · LEVEL ' + value.level, 1.1);
+      case 'boost': {
+        const slot = this.slotOf(value.kart);
+        if (slot >= 0) {
+          this.audio.play('boost', value.level, this.panOf(slot));
+          this.ui.announce('ENERGY BOOST', '脉冲加速 · LEVEL ' + value.level, 1.1, slot);
         }
         break;
+      }
       case 'lap':
-        if (value === 3) this.ui.announce('FINAL LAP', '最后一圈', 1.45);
+        if (value.lap === 3) {
+          this.ui.announce('FINAL LAP', '最后一圈', 1.45, this.slotOf(value.kart));
+        }
         break;
-      case 'impact':
+      case 'impact': {
+        const slot = this.slotOf(value);
         this.graphics.effects.burst(value, 'impact');
-        if (value === this.race.player) {
-          this.graphics.shake = 1;
-          this.audio.play('impact');
+        if (slot >= 0) {
+          this.graphics.jolt(slot, 1);
+          this.audio.play('impact', 1, this.panOf(slot));
         }
         break;
-      case 'reset':
+      }
+      case 'reset': {
+        const slot = this.slotOf(value);
         this.graphics.effects.burst(value, 'reset');
-        if (value === this.race.player) {
-          this.audio.play('reset');
-          this.ui.announce('RESET', '已复位到有效路段', 0.9);
+        if (slot >= 0) {
+          this.audio.play('reset', 1, this.panOf(slot));
+          this.ui.announce('RESET', '已复位到有效路段', 0.9, slot);
         }
         break;
+      }
       case 'finish':
-        this.audio.play('finish');
+        this.audio.play('finish', 1, this.panOf(value.slot));
         this.graphics.effects.burst(value.kart, 'finish');
-        this.record.time = Math.min(this.record.time ?? Infinity, value.kart.progress.finished);
-        this.record.lap = Math.min(this.record.lap ?? Infinity, value.kart.progress.best);
-        saveRecord(this.record);
+        // 双人成绩不写进单人纪录，避免两个人互相“刷”同一条记录。
+        if (this.race.mode === MODE.SOLO && value.slot === 0) {
+          this.record.time = Math.min(this.record.time ?? Infinity, value.kart.progress.finished);
+          this.record.lap = Math.min(this.record.lap ?? Infinity, value.kart.progress.best);
+          saveRecord(this.record);
+        }
         break;
     }
   }
 
   tick() {
     if ([STATE.COUNTDOWN, STATE.RACING, STATE.FINISHED].includes(this.race.state)) this.ui.clock += STEP;
-    this.race.step(STEP, this.input.read());
+    this.race.step(STEP, this.input.readAll(this.race.humanCount));
     if (this.race.state !== STATE.RACING && this.race.state !== STATE.FINISHED) return;
     this.graphics.effects.step(this.race.karts, STEP);
-    const level = boostLevel(this.race.player.charge);
-    if (level > this.chargeLevel) this.audio.play('charge', level);
-    this.chargeLevel = level;
+    for (const [slot, kart] of this.race.players.entries()) {
+      const level = boostLevel(kart.charge);
+      if (level > (this.chargeLevels[slot] ?? 0)) this.audio.play('charge', level, this.panOf(slot));
+      this.chargeLevels[slot] = level;
+    }
   }
 
   paint(dt, blend) {
     this.graphics.draw(this.race, dt, blend);
     this.ui.update(this.race);
     const active = this.race.state === STATE.RACING;
-    this.audio.update(this.race.player, active);
-    document.body.dataset.boost = String(active && this.race.player.boost > 0);
+    this.audio.update(this.race.players, active);
+    document.body.dataset.boost = String(active && this.race.players.some((kart) => kart.boost > 0));
     this.rendered++;
     this.dirty = false;
   }
@@ -204,25 +282,31 @@ try {
         game.manual = true;
         for (let i = 0; i < frames; i++) {
           game.race.player.ai = useBot ? bot(game.race) : null;
+          if (game.race.mode === MODE.DUO && useBot && game.race.players[1]) {
+            game.race.players[1].ai ??= new AIController(DEMO_PROFILE);
+          }
           game.tick();
           if (i % 4 === 3 && [STATE.COUNTDOWN, STATE.RACING, STATE.FINISHED].includes(game.race.state)) {
             game.graphics.follow(game.race, STEP * 4, 1);
           }
         }
         game.race.player.ai = null;
+        if (game.race.players[1]) game.race.players[1].ai = null;
         if (paint) game.paint(Math.min(frames * STEP, 0.24), 1);
       },
       inspect() {
         const { race, graphics, rendered } = game;
         return {
           state: race.state, countdown: race.countdown, time: race.time, rendered,
+          mode: race.mode, views: graphics.duo ? 2 : 1,
           length: race.track.length, quality: game.settings.quality, bloom: graphics.post,
           drawCalls: graphics.renderer.info.render.calls,
           buffer: [graphics.canvas.width, graphics.canvas.height], record: game.record,
+          players: race.players.map((kart) => kart.index),
           karts: race.karts.map((kart) => ({
-            id: kart.driver.id, x: kart.x, z: kart.z, forward: kart.forward, speed: kart.speed,
-            slip: kart.slip, steering: kart.steering, drift: kart.drift, boost: kart.boost,
-            s: kart.loc.s, district: race.track.district(kart.loc.s).key,
+            id: kart.driver.id, human: kart.human, x: kart.x, z: kart.z, forward: kart.forward,
+            speed: kart.speed, slip: kart.slip, steering: kart.steering, drift: kart.drift,
+            boost: kart.boost, s: kart.loc.s, district: race.track.district(kart.loc.s).key,
             safe: kart.progress.safe, next: kart.progress.next, laps: kart.progress.laps,
             finish: kart.progress.finished, stats: kart.stats,
           })),

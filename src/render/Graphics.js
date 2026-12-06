@@ -3,9 +3,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { QUALITY, HALF_WIDTH } from '../config.js';
-import { angleDelta, clamp, damp } from '../core/math.js';
+import { QUALITY } from '../config.js';
+import { clamp, damp } from '../core/math.js';
 import { STATE } from '../race/Race.js';
+import { CameraRig } from './CameraRig.js';
 import { buildRoad } from './Road.js';
 import { City } from './City.js';
 import { Districts } from './Districts.js';
@@ -24,12 +25,10 @@ export class Graphics {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2('#13192e', 0.00625);
-    this.camera = new THREE.PerspectiveCamera(63, 1, 0.13, 920);
-    this.target = new THREE.Vector3();
-    this.idealTarget = new THREE.Vector3();
-    this.idealPosition = new THREE.Vector3();
-    this.cameraYaw = race.player.yaw;
-    this.shake = 0;
+    // 两台相机常驻，单人时只用 0 号；切双人只是换渲染路径，不重建场景。
+    this.rigs = [new CameraRig(), new CameraRig()];
+    this.camera = this.rigs[0].camera;
+    this.duo = false;
     this.environmentTime = 0;
     this.animations = [];
     this.fogColor = new THREE.Color();
@@ -56,7 +55,6 @@ export class Graphics {
     });
     this.karts = race.karts.map((kart) => new KartModel(this.scene, kart.driver, kart.index));
     this.effects = new Effects(this.scene);
-    this.initializedCamera = false;
     this.applySettings(settings);
   }
 
@@ -112,22 +110,29 @@ export class Graphics {
       this.sun.shadow.map = null;
       this.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
     }
-    if (settings.bloom && quality.shadow > 0 && this.renderer.extensions.has('EXT_color_buffer_float')) {
-      if (!this.composer) {
-        this.composer = new EffectComposer(this.renderer);
-        this.bloom = new UnrealBloomPass(new THREE.Vector2(640, 360), 0.48, 0.58, 0.98);
-        this.composer.addPass(new RenderPass(this.scene, this.camera));
-        this.composer.addPass(this.bloom);
-        this.composer.addPass(new OutputPass());
-      }
-      this.post = true;
-    } else {
-      this.post = false;
+    this.bloomWanted = settings.bloom && quality.shadow > 0 && this.renderer.extensions.has('EXT_color_buffer_float');
+    if (this.bloomWanted && !this.composer) {
+      this.composer = new EffectComposer(this.renderer);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(640, 360), 0.48, 0.58, 0.98);
+      this.composer.addPass(new RenderPass(this.scene, this.rigs[0].camera));
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new OutputPass());
     }
+    // EffectComposer 是整屏全屏四边形，没法裁成左右两半；双人时必须绕过它直接 render。
+    this.post = this.bloomWanted && !this.duo;
     this.city.far.visible = quality.distance > 350;
     for (const { object, material, simple } of this.environmentMaterials) {
       object.material = quality.shadow === 0 ? simple : material;
     }
+    this.resize();
+  }
+
+  setMode(race) {
+    const duo = race.players.length > 1 && race.state !== STATE.MENU;
+    if (duo === this.duo) return;
+    this.duo = duo;
+    for (const rig of this.rigs) rig.setSplit(duo);
+    this.post = this.bloomWanted && !duo;
     this.resize();
   }
 
@@ -145,83 +150,77 @@ export class Graphics {
         Math.round(height * pixelRatio * this.quality.bloomScale),
       );
     }
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    const aspect = width / (height * (this.duo ? 2 : 1));
+    for (const rig of this.rigs) rig.resize(aspect);
+  }
+
+  jolt(slot = 0, amount = 1) {
+    this.rigs[slot]?.jolt(amount);
   }
 
   follow(race, dt, blend) {
-    const kart = race.player;
-    const x = kart.prevX + (kart.x - kart.prevX) * blend;
-    const z = kart.prevZ + (kart.z - kart.prevZ) * blend;
-    const menu = race.state === STATE.MENU;
-    const speed = kart.speed;
-    const finishing = race.player.progress.finished !== null;
-    let heading = kart.yaw;
-    if (kart.drift && speed > 4) heading += angleDelta(Math.atan2(kart.vx, -kart.vz), heading) * 0.59;
-    const snap = !this.initializedCamera || kart.resetFlash > 0.48
-      || Math.hypot(this.camera.position.x - x, this.camera.position.z - z) > 19;
-    if (snap) this.cameraYaw = heading;
-    this.cameraYaw += angleDelta(heading, this.cameraYaw) * (1 - Math.exp(-dt * 5));
-    const fx = Math.sin(this.cameraYaw);
-    const fz = -Math.cos(this.cameraYaw);
-    if (menu) {
-      const orbit = 0.45 * Math.sin(this.environmentTime * 0.21);
-      this.idealPosition.set(x + fx * (4.1 + orbit) - fz * 5.9, 2.33, z + fz * (4.1 + orbit) + fx * 5.9);
-      this.idealTarget.set(x - fx * 2.65 - fz * 1.32, 1.25, z - fz * 2.65 + fx * 1.32);
-    } else {
-      const distance = 7.25 + speed * 0.048;
-      const offset = finishing ? 2.55 : 0;
-      this.idealPosition.set(x - fx * distance - fz * offset, 3.65 + speed * 0.019, z - fz * distance + fx * offset);
-      this.idealTarget.set(x + fx * 4.3, 1.3, z + fz * 4.3);
-    }
-    const rate = snap ? 1 : 1 - Math.exp(-dt * 12);
-    this.camera.position.lerp(this.idealPosition, rate);
-    this.target.lerp(this.idealTarget, rate);
-    if (!menu) {
-      // 限制插值后的实际镜头位置，避免急弯时穿过隧道内墙。
-      const projection = this.track.project(this.camera.position.x, this.camera.position.z, kart.loc.index);
-      const maxLateral = this.track.railing(projection.s, Math.sign(projection.lateral)) ? HALF_WIDTH - 0.75 : HALF_WIDTH + 1.8;
-      const shift = projection.lateral - clamp(projection.lateral, -maxLateral, maxLateral);
-      this.camera.position.x -= projection.rx * shift;
-      this.camera.position.z -= projection.rz * shift;
-    }
-    if (!menu && this.settings.shake && this.shake > 0.005) {
-      this.camera.position.y += Math.sin(this.environmentTime * 93) * this.shake * 0.085;
-    }
-    this.camera.lookAt(this.target);
-    const goalFov = menu ? 48 : 64 + speed * 0.075 + (kart.boost > 0 ? 8.3 : 0);
-    const fov = this.initializedCamera ? damp(this.camera.fov, goalFov, 4.5, dt) : goalFov;
-    if (Math.abs(fov - this.camera.fov) > 0.015) {
-      this.camera.fov = fov;
-      this.camera.updateProjectionMatrix();
-    }
-    this.initializedCamera = true;
-    this.shake = Math.max(0, this.shake - dt * 4.2);
+    this.rigs[0].update(this.track, race.player, dt, blend, {
+      menu: race.state === STATE.MENU,
+      environmentTime: this.environmentTime,
+      shakeEnabled: this.settings.shake,
+    });
   }
 
   draw(race, dt, blend) {
     const frozen = race.state === STATE.PAUSED || race.state === STATE.RESULTS;
     this.environmentTime += frozen ? 0 : dt;
     if (frozen) dt = 0;
+    // 先切模式再更新相机：否则切到双人的第一帧仍在用单人相机更新两台 rig。
+    this.setMode(race);
+    const players = race.players;
+    const menu = race.state === STATE.MENU;
     for (const [i, model] of this.karts.entries()) {
       const kart = race.karts[i];
-      model.root.visible = i === 0 || (race.state !== STATE.MENU &&
-        Math.hypot(kart.x - race.player.x, kart.z - race.player.z) < 120);
+      const near = players.some((player) => Math.hypot(kart.x - player.x, kart.z - player.z) < 120);
+      model.root.visible = kart.human || (!menu && near);
       model.update(kart, dt, blend);
     }
-    this.follow(race, dt, blend);
-    this.skyDome.position.copy(this.camera.position);
-    const { x, z, loc } = race.player;
-    this.sun.position.set(x + 16, 25, z + 16);
-    this.sun.target.position.set(x, 0, z);
-    const zone = this.track.district(loc.s);
+    const views = this.duo ? players.slice(0, 2) : [race.player];
+    for (const [i, kart] of views.entries()) {
+      this.rigs[i].update(this.track, kart, dt, blend, {
+        menu, environmentTime: this.environmentTime, shakeEnabled: this.settings.shake,
+      });
+    }
+    const focusX = views.reduce((sum, kart) => sum + kart.x, 0) / views.length;
+    const focusZ = views.reduce((sum, kart) => sum + kart.z, 0) / views.length;
+    this.sun.position.set(focusX + 16, 25, focusZ + 16);
+    this.sun.target.position.set(focusX, 0, focusZ);
+    const zone = this.track.district(race.player.loc.s);
     this.fogColor.set(zone.fog);
     this.scene.fog.color.lerp(this.fogColor, clamp(dt * 1.8, 0, 1));
     this.scene.fog.density = damp(this.scene.fog.density, this.settings.quality === 'low' ? 0.011 : 0.0061, 2, dt);
     for (const animate of this.animations) animate(this.environmentTime);
     this.districts.update(race, this.environmentTime);
     this.effects.sync();
-    if (this.post) this.composer.render(Math.max(dt, 0.001));
-    else this.renderer.render(this.scene, this.camera);
+    if (this.post) {
+      this.composer.render(Math.max(dt, 0.001));
+      return;
+    }
+    if (!this.duo) {
+      this.skyDome.position.copy(this.rigs[0].camera.position);
+      this.renderer.setViewport(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
+      this.renderer.setScissorTest(false);
+      this.renderer.render(this.scene, this.rigs[0].camera);
+      return;
+    }
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    const half = Math.floor(width / 2);
+    this.renderer.setScissorTest(true);
+    for (let i = 0; i < 2; i++) {
+      const x = i === 0 ? 0 : half;
+      const viewWidth = i === 0 ? half : width - half;
+      this.renderer.setViewport(x, 0, viewWidth, height);
+      this.renderer.setScissor(x, 0, viewWidth, height);
+      this.skyDome.position.copy(this.rigs[i].camera.position);
+      this.renderer.render(this.scene, this.rigs[i].camera);
+    }
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, width, height);
   }
 }

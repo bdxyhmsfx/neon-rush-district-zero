@@ -183,9 +183,9 @@ async function verifyProduction(browser) {
     assert.equal(await browser.eval('window.__raceTest === undefined'), true);
     await click(browser, '#home [data-action="start"]');
     await waitFor(() => browser.eval('document.body.dataset.state === "racing"'), 22000);
-    await browser.key('ArrowUp', 'ArrowUp', true, 38);
+    await browser.key('w', 'KeyW', true, 87);
     await waitFor(() => browser.eval('Number(document.getElementById("speed-number").textContent) > 18'), 10000);
-    await browser.key('ArrowUp', 'ArrowUp', false, 38);
+    await browser.key('w', 'KeyW', false, 87);
     await key(browser, 'Escape', 'Escape', 27);
     assert.equal(await browser.eval('document.body.dataset.state'), 'paused');
     const time = await browser.eval('document.getElementById("race-time").textContent');

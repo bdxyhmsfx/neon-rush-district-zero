@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+import { HALF_WIDTH } from '../config.js';
+import { angleDelta, clamp, damp } from '../core/math.js';
+
+// 相机逻辑从 Graphics 里抽出来，才能一人一台；参数差异只留在 split 上。
+export class CameraRig {
+  constructor() {
+    this.camera = new THREE.PerspectiveCamera(63, 1, 0.13, 920);
+    this.target = new THREE.Vector3();
+    this.idealTarget = new THREE.Vector3();
+    this.idealPosition = new THREE.Vector3();
+    this.cameraYaw = 0;
+    this.shake = 0;
+    this.initialized = false;
+    this.split = false;
+  }
+
+  setSplit(split) {
+    this.split = split;
+  }
+
+  jolt(amount = 1) {
+    this.shake = Math.max(this.shake, amount);
+  }
+
+  resize(aspect) {
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+
+  update(track, kart, dt, blend, { menu = false, environmentTime = 0, shakeEnabled = true } = {}) {
+    const x = kart.prevX + (kart.x - kart.prevX) * blend;
+    const z = kart.prevZ + (kart.z - kart.prevZ) * blend;
+    const speed = kart.speed;
+    const finishing = kart.progress.finished !== null;
+    let heading = kart.yaw;
+    if (kart.drift && speed > 4) heading += angleDelta(Math.atan2(kart.vx, -kart.vz), heading) * 0.59;
+    const snap = !this.initialized || kart.resetFlash > 0.48
+      || Math.hypot(this.camera.position.x - x, this.camera.position.z - z) > 19;
+    if (snap) this.cameraYaw = heading;
+    this.cameraYaw += angleDelta(heading, this.cameraYaw) * (1 - Math.exp(-dt * 5));
+    const fx = Math.sin(this.cameraYaw);
+    const fz = -Math.cos(this.cameraYaw);
+    if (menu) {
+      const orbit = 0.45 * Math.sin(environmentTime * 0.21);
+      this.idealPosition.set(x + fx * (4.1 + orbit) - fz * 5.9, 2.33, z + fz * (4.1 + orbit) + fx * 5.9);
+      this.idealTarget.set(x - fx * 2.65 - fz * 1.32, 1.25, z - fz * 2.65 + fx * 1.32);
+    } else {
+      // 半屏横向视野更窄，拉远半米并抬高 FOV，弯心才不会贴着屏幕边缘。
+      const distance = (this.split ? 7.75 : 7.25) + speed * 0.048;
+      const offset = finishing ? 2.55 : 0;
+      this.idealPosition.set(x - fx * distance - fz * offset, 3.65 + speed * 0.019, z - fz * distance + fx * offset);
+      this.idealTarget.set(x + fx * 4.3, 1.3, z + fz * 4.3);
+    }
+    const rate = snap ? 1 : 1 - Math.exp(-dt * 12);
+    this.camera.position.lerp(this.idealPosition, rate);
+    this.target.lerp(this.idealTarget, rate);
+    if (!menu) {
+      // 限制插值后的实际镜头位置，避免急弯时穿过隧道内墙。
+      const projection = track.project(this.camera.position.x, this.camera.position.z, kart.loc.index);
+      const maxLateral = track.railing(projection.s, Math.sign(projection.lateral)) ? HALF_WIDTH - 0.75 : HALF_WIDTH + 1.8;
+      const shift = projection.lateral - clamp(projection.lateral, -maxLateral, maxLateral);
+      this.camera.position.x -= projection.rx * shift;
+      this.camera.position.z -= projection.rz * shift;
+    }
+    if (!menu && shakeEnabled && this.shake > 0.005) {
+      this.camera.position.y += Math.sin(environmentTime * 93) * this.shake * 0.085;
+    }
+    this.camera.lookAt(this.target);
+    const base = menu ? 48 : this.split ? 70 : 63;
+    const goalFov = menu ? 48 : base + speed * (this.split ? 0.045 : 0.075) + (kart.boost > 0 ? 8.3 : 0);
+    const fov = this.initialized ? damp(this.camera.fov, goalFov, 4.5, dt) : goalFov;
+    if (Math.abs(fov - this.camera.fov) > 0.015) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.initialized = true;
+    this.shake = Math.max(0, this.shake - dt * 4.2);
+  }
+}
