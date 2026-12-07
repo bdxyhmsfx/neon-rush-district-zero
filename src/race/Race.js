@@ -4,6 +4,8 @@ import { AIController } from '../vehicles/AIController.js';
 import { COAST, drive, resetMotion, settleDrift } from '../vehicles/physics.js';
 import { createProgress, rankKarts, updateProgress } from './progress.js';
 import { pushOut, railContact } from './contacts.js';
+import { BOX_RESPAWN, createItemBoxes, resetItemBoxes, updateItemBoxes as tickItemBoxes } from '../items/boxes.js';
+import { ITEM_DEFS, randomItemId } from '../items/items.js';
 
 export const STATE = Object.freeze({
   MENU: 'menu', COUNTDOWN: 'countdown', RACING: 'racing',
@@ -20,6 +22,8 @@ export class Race {
     const propStations = track.course.roadsideProps === false ? [] : [9, 22, 34, 108, track.length - 16];
     this.obstacles = propStations.flatMap((s) =>
       [-1, 1].map((side) => ({ ...track.pose(s, side * (track.halfWidth(s) + 2.3)), radius: 0.95 })));
+    this.random = Math.random;
+    this.itemBoxes = createItemBoxes(track);
     this.menu();
   }
 
@@ -27,6 +31,7 @@ export class Race {
     this.time = 0;
     this.countdown = 3;
     this.finishWait = 0;
+    resetItemBoxes(this.itemBoxes);
     this.humanCount = this.mode === MODE.DUO ? 2 : 1;
     this.karts = DRIVERS.map((driver, index) => {
       const human = index < this.humanCount;
@@ -39,12 +44,16 @@ export class Race {
       const pose = this.track.pose(s, driver.lane);
       const kart = {
         driver, index, human, progress: createProgress(s),
-        stats: { drifts: 0, driftTime: 0, boosts: 0 },
+        stats: { drifts: 0, driftTime: 0, boosts: 0, items: 0 },
         ai: !human && driver.ai ? new AIController(driver.ai) : null,
         wrongWay: 0,
       };
       resetMotion(kart, pose);
       kart.resetFlash = 0;
+      kart.item = null;
+      kart.itemAge = 0;
+      kart.slow = 0;
+      kart.slowFactor = 1;
       kart.loc = this.track.project(kart.x, kart.z, pose.index);
       return kart;
     });
@@ -115,6 +124,8 @@ export class Race {
       const humanInput = inputs[this.players.indexOf(kart)] ?? COAST;
       this.controls[kart.index] = kart.progress.finished !== null ? COAST
         : (kart.ai ? kart.ai.control(kart, this.karts, this.track, dt) : humanInput);
+      // 道具键是一次性动作：按下当帧生效，避免长按连续触发。
+      if (this.controls[kart.index].item) this.useItem(kart);
     }
     for (const kart of this.karts) {
       const finished = kart.progress.finished !== null;
@@ -129,6 +140,12 @@ export class Race {
       kart.loc = this.track.project(kart.x, kart.z, kart.loc.index);
     }
     this.collide();
+    this.updateItemBoxes(dt);
+    for (const kart of this.karts) {
+      if (!kart.ai || !kart.item || kart.progress.finished !== null) continue;
+      kart.itemAge += dt;
+      if (kart.itemAge >= 1.2) this.useItem(kart);
+    }
     const newFinishes = [];
     for (const kart of this.karts) {
       kart.loc = this.track.project(kart.x, kart.z, kart.loc.index);
@@ -186,6 +203,38 @@ export class Race {
       }
       if (hit) this.notifyHit(kart);
     }
+  }
+
+  updateItemBoxes(dt) {
+    tickItemBoxes(this.itemBoxes, dt);
+    for (const kart of this.karts) {
+      if (kart.item || kart.progress.finished !== null) continue;
+      for (const box of this.itemBoxes) {
+        if (box.cooldown > 0) continue;
+        if (Math.hypot(kart.x - box.x, kart.z - box.z) > box.radius + 0.55) continue;
+        kart.item = randomItemId(this.random);
+        kart.itemAge = 0;
+        box.cooldown = BOX_RESPAWN;
+        this.emit('itemPickup', { kart, item: kart.item, box, slot: this.players.indexOf(kart) });
+        break;
+      }
+    }
+  }
+
+  useItem(kart) {
+    if (!kart?.item || kart.progress.finished !== null) return null;
+    const id = kart.item;
+    const definition = ITEM_DEFS[id];
+    if (!definition) {
+      kart.item = null;
+      return null;
+    }
+    const result = definition.use({ kart, karts: this.karts, random: this.random });
+    kart.item = null;
+    kart.itemAge = 0;
+    kart.stats.items++;
+    this.emit('itemUse', { kart, item: id, result, slot: this.players.indexOf(kart) });
+    return id;
   }
 
   notifyHit(kart) {

@@ -13,6 +13,7 @@ export function resetMotion(kart, pose) {
     vx: 0, vz: 0, speed: 0, forward: 0, slip: 0, steering: 0, brake: false,
     drift: false, hold: 0, charge: 0, driftLocked: false, cooldown: 0, grip: DRIVE.normalGrip,
     boost: 0, boostLength: 0, stuck: 0, impact: 0, resetFlash: 0.55, wallContact: false, scraped: false,
+    slow: 0, slowFactor: 1, slowSource: -1,
   });
 }
 
@@ -26,6 +27,11 @@ export function drive(kart, control, dt, driftingAllowed) {
   kart.prevZ = kart.z;
   kart.cooldown = Math.max(0, kart.cooldown - dt);
   kart.boost = Math.max(0, kart.boost - dt);
+  kart.slow = Math.max(0, kart.slow - dt);
+  if (kart.slow === 0) {
+    kart.slowFactor = 1;
+    kart.slowSource = -1;
+  }
   kart.impact = Math.max(0, kart.impact - dt);
   kart.resetFlash = Math.max(0, kart.resetFlash - dt);
   kart.scraped = false;
@@ -51,15 +57,16 @@ export function drive(kart, control, dt, driftingAllowed) {
   const availableGrip = kart.drift ? DRIVE.driftGrip : (onRoad ? DRIVE.normalGrip : 8);
   kart.grip = damp(kart.grip, availableGrip, kart.drift ? 19 : 13, dt);
   lateral *= Math.exp(-kart.grip * dt);
-  const top = onRoad ? (kart.boost > 0 ? DRIVE.boostSpeed : DRIVE.topSpeed) : DRIVE.offRoadSpeed;
+  const slowFactor = kart.slow > 0 ? kart.slowFactor : 1;
+  const top = (onRoad ? (kart.boost > 0 ? DRIVE.boostSpeed : DRIVE.topSpeed) : DRIVE.offRoadSpeed) * slowFactor;
   kart.brake = control.brake > 0;
   if (control.brake > 0) {
     forward = forward > 0
       ? Math.max(0, forward - DRIVE.braking * control.brake * dt)
       : Math.max(-DRIVE.reverseSpeed, forward - 8 * control.brake * dt);
   } else if (control.throttle > 0 || kart.boost > 0) {
-    const acceleration = kart.boost > 0
-      ? DRIVE.boostAcceleration : DRIVE.acceleration * control.throttle * (kart.drift ? 0.82 : 1);
+    const acceleration = (kart.boost > 0
+      ? DRIVE.boostAcceleration : DRIVE.acceleration * control.throttle * (kart.drift ? 0.82 : 1)) * slowFactor;
     if (forward < top) forward = Math.min(top, forward + acceleration * dt);
   } else {
     forward = moveToward(forward, 0, DRIVE.coast * dt);

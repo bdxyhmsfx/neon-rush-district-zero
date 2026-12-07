@@ -16,6 +16,7 @@ import { mesh, metal } from './kit.js';
 import { PaperCampus } from './PaperCampus.js';
 import { PaperKart } from './PaperKart.js';
 import { WallwatchWorld } from './WallwatchWorld.js';
+import { ItemBoxView } from './ItemBoxes.js';
 
 const LIGHTING = {
   neon: {
@@ -97,6 +98,7 @@ export class Graphics {
     });
     const Model = this.campus ? PaperKart : KartModel;
     this.karts = race.karts.map((kart) => new Model(this.scene, kart.driver, kart.index));
+    this.itemBoxes = new ItemBoxView(this.scene, race.itemBoxes);
     this.effects = new Effects(this.scene);
     this.applySettings(this.settings);
     this.setMode(race);
@@ -279,6 +281,7 @@ export class Graphics {
     this.scene.fog.density = this.campus && menu ? 0.00058
       : damp(this.scene.fog.density, fogDensity, 2, dt);
     for (const animate of this.animations) animate(this.environmentTime);
+    this.itemBoxes?.update(race.itemBoxes, this.environmentTime);
     this.districts?.update(race, this.environmentTime);
     this.effects.sync();
     this.skyDome.position.copy(this.rigs[0].camera.position);

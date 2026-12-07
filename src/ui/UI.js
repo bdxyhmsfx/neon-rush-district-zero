@@ -1,6 +1,7 @@
-import { LAPS } from '../config.js';
+﻿import { LAPS } from '../config.js';
 import { clamp } from '../core/math.js';
 import { ACTION_LABELS, keyLabel, PLAYERS, PLAYER_NAMES } from '../core/keymap.js';
+import { itemLabel } from '../items/items.js';
 import { STATE } from '../race/Race.js';
 import { COURSES, Track } from '../track/Track.js';
 import { boostLevel } from '../vehicles/physics.js';
@@ -86,6 +87,7 @@ function sideNodes(root, index) {
     zoneEn: query('.zone-en'), zoneCn: query('.zone-cn'), zone: query('.zone-display'),
     speed: query('.speed-number'), speedFill: query('.speed-fill'), panel: query('.speed-panel'),
     drive: query('.drive-label'), energy: query('.energy-level'), energyFill: query('.energy-fill'),
+    item: query('.item-slot'), itemIcon: query('.item-icon'), itemName: query('.item-name'), itemKey: query('.item-key'),
     message: query('.race-message'), main: query('.message-main'), sub: query('.message-sub'),
     mapCanvas: query('.mini-map'),
   };
@@ -191,6 +193,11 @@ export class UI {
       return '<section class="keymap-player"><h3>' + PLAYER_NAMES[player] + '</h3>' + rows + '</section>';
     }).join('');
     this.setBindingHint('点击按键后，按下新的键位。Esc 取消。');
+    // 道具槽上的按键提示跟着键位表走，改键后不用重启。
+    this.sides.forEach((side, index) => {
+      const codes = keymap[PLAYERS[index]]?.item ?? [];
+      side.itemKey.textContent = codes.map(keyLabel).join(' / ') || '—';
+    });
     this.updateHelp();
   }
 
@@ -335,7 +342,12 @@ export class UI {
     side.speedFill.style.transform = 'scaleX(' + clamp(speed / 144, 0, 1) + ')';
     side.energyFill.style.transform = 'scaleX(' + (activeBoost ? kart.boost / kart.boostLength : kart.charge / 2.2) + ')';
     side.panel.classList.toggle('boosting', activeBoost);
-    side.drive.textContent = activeBoost ? '脉冲加速' : kart.forward < -0.25 ? '倒车' : kart.drift ? '漂移中' : '前进';
+    side.panel.classList.toggle('slowed', kart.slow > 0);
+    side.item.classList.toggle('has-item', Boolean(kart.item));
+    side.itemName.textContent = kart.item ? itemLabel(kart.item) : '暂无道具';
+    side.itemIcon.textContent = kart.item === 'boost' ? '▲' : kart.item === 'slow' ? '▼' : '?';
+    side.drive.textContent = kart.slow > 0 ? '干扰 ' + kart.slow.toFixed(1) + 's'
+      : activeBoost ? '脉冲加速' : kart.forward < -0.25 ? '倒车' : kart.drift ? '漂移中' : '前进';
     side.energy.textContent = activeBoost ? kart.boost.toFixed(1) + ' s' : level ? 'LEVEL ' + level : '—';
     this.maps[side.index].draw(race.karts, kart.index);
   }

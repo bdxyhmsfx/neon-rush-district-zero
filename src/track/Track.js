@@ -30,11 +30,14 @@ export const COURSES = Object.freeze({
     heading: ['WALL', 'WATCH'], name: '城墙守望', subtitle: '第六章',
     color: '#e9bd70', points: WALLWATCH_POINTS, districts: WALLWATCH_DISTRICTS,
     gateNodes: [0, 8, 20, 30, 40, 54, 84], continuousRails: true,
+    // 三个固定问号箱位置；改 at（赛道比例）或 s（米）即可调整。
+    itemRows: [{ at: 0.16, count: 5 }, { at: 0.47, count: 5 }, { at: 0.77, count: 5 }],
   },
   neon: {
     id: 'neon', title: '零号街区', event: '零号街区环线', brand: 'DISTRICT ZERO GP',
     heading: ['NEON', 'RUSH'], name: '霓虹疾驰', subtitle: '零号街区',
     color: '#72f4ff', points: POINTS, districts: DISTRICTS, gateNodes: GATE_NODES,
+    itemRows: [{ at: 0.14, count: 5 }, { at: 0.45, count: 5 }, { at: 0.74, count: 5 }],
   },
   pingfeng: {
     id: 'pingfeng', title: '屏峰环线', event: '纸艺校园 · 示意地图', brand: 'PINGFENG CAMPUS GP',
@@ -44,6 +47,7 @@ export const COURSES = Object.freeze({
       ({ ...district, title: name, label: en.toUpperCase(), fog: '#d5cfaf' })),
     checkpoints: PINGFENG_COURSE.checkpoints, variableWidth: true, continuousRails: true,
     roadsideProps: false,
+    itemRows: [{ at: 0.13, count: 5 }, { at: 0.43, count: 5 }, { at: 0.72, count: 5 }],
   },
 });
 

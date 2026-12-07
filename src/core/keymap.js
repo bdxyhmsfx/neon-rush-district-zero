@@ -1,10 +1,11 @@
 // 键位是纯数据：Input 只负责收集物理按键，这里负责“哪个键属于谁、做什么”。
 // 单独成模块是为了让冲突检测、持久化校验和标签生成都能在 Node 里直接测试。
-export const ACTIONS = Object.freeze(['throttle', 'brake', 'left', 'right', 'drift', 'reset']);
+export const ACTIONS = Object.freeze(['throttle', 'brake', 'left', 'right', 'drift', 'reset', 'item']);
 export const PLAYERS = Object.freeze(['p1', 'p2']);
 export const PLAYER_NAMES = Object.freeze({ p1: 'P1', p2: 'P2' });
 export const ACTION_LABELS = Object.freeze({
   throttle: '加速', brake: '刹车 / 倒车', left: '左转', right: '右转', drift: '漂移', reset: '复位',
+  item: '使用道具',
 });
 
 // 这些键始终归游戏全局使用，不能出现在键位表里。
@@ -19,6 +20,7 @@ export const DEFAULT_KEYMAP = Object.freeze({
     right: Object.freeze(['KeyD']),
     drift: Object.freeze(['Space']),
     reset: Object.freeze(['KeyR']),
+    item: Object.freeze(['KeyE']),
   }),
   p2: Object.freeze({
     throttle: Object.freeze(['ArrowUp']),
@@ -27,6 +29,7 @@ export const DEFAULT_KEYMAP = Object.freeze({
     right: Object.freeze(['ArrowRight']),
     drift: Object.freeze(['ShiftRight', 'Numpad0']),
     reset: Object.freeze(['Slash', 'Numpad1']),
+    item: Object.freeze(['Numpad2']),
   }),
 });
 
@@ -94,7 +97,7 @@ export function bindKey(keymap, player, action, code) {
   return { keymap: next, error: null };
 }
 
-export function controlFrom(keys, keymap, player, reset = false) {
+export function controlFrom(keys, keymap, player, reset = false, item = false) {
   const key = playerKey(player);
   const has = (action) => (keymap[key]?.[action] ?? []).some((code) => keys.has(code));
   return {
@@ -103,6 +106,7 @@ export function controlFrom(keys, keymap, player, reset = false) {
     steer: Number(has('right')) - Number(has('left')),
     drift: has('drift'),
     reset: Boolean(reset),
+    item: Boolean(item),
   };
 }
 

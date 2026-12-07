@@ -8,11 +8,22 @@ test('default keymap drives both players without overlap', () => {
   const keys = new Set(['KeyW', 'KeyD', 'ArrowUp', 'ArrowLeft']);
   const p1 = controlFrom(keys, DEFAULT_KEYMAP, 0);
   const p2 = controlFrom(keys, DEFAULT_KEYMAP, 1);
-  assert.deepEqual(p1, { throttle: 1, brake: 0, steer: 1, drift: false, reset: false });
-  assert.deepEqual(p2, { throttle: 1, brake: 0, steer: -1, drift: false, reset: false });
+  assert.deepEqual(p1, { throttle: 1, brake: 0, steer: 1, drift: false, reset: false, item: false });
+  assert.deepEqual(p2, { throttle: 1, brake: 0, steer: -1, drift: false, reset: false, item: false });
   assert.equal(actionFor(DEFAULT_KEYMAP, 'p1', 'Space'), 'drift');
   assert.equal(actionFor(DEFAULT_KEYMAP, 'p2', 'ShiftRight'), 'drift');
+  assert.equal(actionFor(DEFAULT_KEYMAP, 'p1', 'KeyE'), 'item');
+  assert.equal(actionFor(DEFAULT_KEYMAP, 'p2', 'Numpad2'), 'item');
   assert.equal(actionFor(DEFAULT_KEYMAP, 'p1', 'ArrowUp'), null);
+});
+
+test('item control is read once per press and can be rebound', () => {
+  assert.equal(controlFrom(new Set(), DEFAULT_KEYMAP, 0, false, true).item, true);
+  assert.equal(controlFrom(new Set(), DEFAULT_KEYMAP, 0, false, false).item, false);
+  const rebound = bindKey(DEFAULT_KEYMAP, 'p1', 'item', 'KeyQ');
+  assert.equal(rebound.error, null);
+  assert.equal(actionFor(rebound.keymap, 'p1', 'KeyQ'), 'item');
+  assert.equal(actionFor(rebound.keymap, 'p1', 'KeyE'), null);
 });
 
 test('binding rejects a key already used by the other player', () => {
