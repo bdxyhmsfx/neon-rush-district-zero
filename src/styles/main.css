@@ -285,6 +285,18 @@ kbd { display: inline-block; min-width: 1.46em; padding: .11em .35em; border: 1p
 .map-slab > span { display: block; margin: 0 4px; color: #c9e8f1; font-size: .72rem; font-weight: 650; letter-spacing: .07em; }
 #mini-map, .mini-map { width: 100%; height: auto; display: block; }
 .speed { width: clamp(178px, 17vw, 250px); padding: 9px 13px 12px; }
+.item-slot { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; padding: 4px 6px;
+  border-left: 2px solid #4a5668; background: #060d19a8; }
+.item-icon { display: grid; place-items: center; width: 22px; height: 22px; flex: none;
+  background: #f2e8d5; color: #10131c; font: 800 .9rem var(--mono); border: 1px solid #191922; }
+.item-copy { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; width: 100%; min-width: 0; }
+.item-name { overflow: hidden; color: #8fa4b8; font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+.item-key { flex: none; padding: 1px 5px; color: #b9c9d8; border: 1px solid #3a4a5e; font: 600 .65rem var(--mono); }
+.item-slot.has-item { border-left-color: #e8b23e; background: #17130ba8; }
+.item-slot.has-item .item-name { color: #ffd887; font-weight: 700; }
+.item-slot.has-item .item-icon { background: #e8b23e; }
+.speed.slowed { border-top-color: #ff9a5c; box-shadow: inset 0 0 28px #ff6a2a24; }
+.speed.slowed .drive-label { color: #ffb07a; }
 .speed-header, .energy-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: .73rem; }
 #drive-label, .drive-label { color: #a2f6ff; }
 .speed-reading { display: flex; gap: 9px; align-items: baseline; margin: 2px 0 3px; }

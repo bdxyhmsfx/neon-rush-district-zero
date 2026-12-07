@@ -42,7 +42,7 @@ test('the three courses finish in single-player and split-screen modes', () => {
       const race = new Race(new Track(COURSES[id]));
       race.start(mode);
       for (const player of race.players) player.ai = new AIController(DEMO_PROFILE);
-      for (let i = 0; i < 13500 && race.state !== STATE.RESULTS; i++) race.step(STEP);
+      for (let i = 0; i < 18000 && race.state !== STATE.RESULTS; i++) race.step(STEP);
       assert.equal(race.state, STATE.RESULTS, id + ' ' + mode);
       assert.ok(race.players.every((kart) => kart.progress.laps === 3 && kart.progress.finished !== null));
       if (id === 'pingfeng') {

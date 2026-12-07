@@ -10,6 +10,7 @@ export class Input {
     this.keymap = cloneKeymap(keymap);
     this.keys = new Set();
     this.resets = new Array(MAX_PLAYERS).fill(false);
+    this.items = new Array(MAX_PLAYERS).fill(false);
     this.humanCount = 1;
     this.capture = null;
     this.onKeymapChange = onKeymapChange;
@@ -48,6 +49,8 @@ export class Input {
       event.preventDefault();
       if (action === 'reset') {
         if (!event.repeat) this.resets[player] = true;
+      } else if (action === 'item') {
+        if (!event.repeat) this.items[player] = true;
       } else {
         this.keys.add(event.code);
       }
@@ -73,13 +76,16 @@ export class Input {
   clear() {
     this.keys.clear();
     this.resets.fill(false);
+    this.items.fill(false);
     this.capture = null;
   }
 
   read(player = 0) {
     const reset = this.resets[player];
+    const item = this.items[player];
     this.resets[player] = false;
-    return controlFrom(this.keys, this.keymap, player, reset);
+    this.items[player] = false;
+    return controlFrom(this.keys, this.keymap, player, reset, item);
   }
 
   readAll(count = this.humanCount) {
