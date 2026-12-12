@@ -48,16 +48,22 @@ export class CameraRig {
       const wide = this.camera.aspect > 1.24;
       this.idealPosition.set(wide ? 248 : 275, 424, wide ? 548 : 600);
       this.idealTarget.set(wide ? -54 : 14, wide ? -9 : -28, 1);
+    } else if (menu && track.course.id === 'wallwatch') {
+      const shift = .45 * Math.sin(environmentTime*.19);
+      this.idealPosition.set(x+3.35+shift*.43,2.15,z-6.58);
+      this.idealTarget.set(x+1.02+shift*.65,1.91,z+4.1);
     } else if (menu) {
       const orbit = 0.45 * Math.sin(environmentTime * 0.21);
       this.idealPosition.set(x + fx * (4.1 + orbit) - fz * 5.9, 2.33, z + fz * (4.1 + orbit) + fx * 5.9);
       this.idealTarget.set(x - fx * 2.65 - fz * 1.32, 1.25, z - fz * 2.65 + fx * 1.32);
     } else {
       // 半屏横向视野更窄，拉远半米并抬高 FOV，弯心才不会贴着屏幕边缘。
-      const distance = (this.split ? 7.75 : 7.25) + speed * 0.048;
+      const spring = track.course.id === 'pingfeng';
+      const neon = track.course.id === 'neon';
+      const distance = neon ? (this.split ? 7.68 : 6.04) + speed*.038 : spring ? (this.split ? 7.68 : 6.32) + speed*.034 : (this.split ? 7.75 : 6.49) + speed * 0.038;
       const offset = finishing ? 2.55 : 0;
-      this.idealPosition.set(x - fx * distance - fz * offset, 3.65 + speed * 0.019, z - fz * distance + fx * offset);
-      this.idealTarget.set(x + fx * 4.3, 1.3, z + fz * 4.3);
+      this.idealPosition.set(x - fx * distance - fz * offset, neon ? 2.95 + speed*.017 : spring ? 2.83 + speed*.018 : 2.89 + speed * 0.018, z - fz * distance + fx * offset);
+      this.idealTarget.set(x + fx * 4.3, neon ? 1.86 : spring ? 1.84 : 2.13, z + fz * 4.3);
     }
     const rate = snap ? 1 : 1 - Math.exp(-dt * 12);
     this.camera.position.lerp(this.idealPosition, rate);
@@ -75,7 +81,7 @@ export class CameraRig {
       this.camera.position.y += Math.sin(environmentTime * 93) * this.shake * 0.085;
     }
     this.camera.lookAt(this.target);
-    const base = menu ? 48 : this.split ? 70 : 63;
+    const base = menu ? 48 : this.split ? 70 : track.course.id === 'neon' ? 54 : 55;
     const goalFov = campusOverview ? (this.camera.aspect > 1.24 ? 53 : 59)
       : menu ? 48 : base + speed * (this.split ? 0.045 : 0.075) + (kart.boost > 0 ? 8.3 : 0);
     const near = campusOverview ? CAMPUS_OVERVIEW_NEAR : DRIVING_NEAR;

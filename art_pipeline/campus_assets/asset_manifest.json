@@ -1,0 +1,1468 @@
+{
+  "coordinates": {
+    "units": "metres",
+    "up": "+Y",
+    "forward": "+Z",
+    "origin": "ground level"
+  },
+  "pack": {
+    "file": "models/campus_assets.glb",
+    "bytes": 1115036,
+    "asset_count": 26,
+    "triangles": 11288,
+    "vertices": 24294,
+    "materials": 1,
+    "textures": 1,
+    "atlas_size": [
+      512,
+      512
+    ]
+  },
+  "assets": [
+    {
+      "name": "BroadleafTree",
+      "node": "BroadleafTree",
+      "display_name": "Layered broadleaf",
+      "category": "trees",
+      "dimensions": {
+        "width": 4.82713,
+        "height": 5.35285,
+        "depth": 4.07891
+      },
+      "bounds": {
+        "min": [
+          -2.2528951168060303,
+          0,
+          -2.3507590293884277
+        ],
+        "max": [
+          2.5742380619049072,
+          5.352845191955566,
+          1.7281490564346313
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -2.2528951168060303,
+          -2.3507590293884277
+        ],
+        "max_xz": [
+          2.5742380619049072,
+          1.7281490564346313
+        ]
+      },
+      "triangles": 838,
+      "vertices": 2002,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "bark",
+        "bark_edge",
+        "deep",
+        "olive",
+        "sage",
+        "wood_dark",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "roadside",
+        "lawn",
+        "courtyard"
+      ]
+    },
+    {
+      "name": "GinkgoTree",
+      "node": "GinkgoTree",
+      "display_name": "Golden ginkgo",
+      "category": "trees",
+      "dimensions": {
+        "width": 4.47911,
+        "height": 5.764,
+        "depth": 2.85603
+      },
+      "bounds": {
+        "min": [
+          -2.190092086791992,
+          0,
+          -1.5626410245895386
+        ],
+        "max": [
+          2.2890191078186035,
+          5.763996124267578,
+          1.2933870553970337
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -2.190092086791992,
+          -1.5626410245895386
+        ],
+        "max_xz": [
+          2.2890191078186035,
+          1.2933870553970337
+        ]
+      },
+      "triangles": 942,
+      "vertices": 2234,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "bark",
+        "bark_edge",
+        "butter",
+        "gold",
+        "ochre",
+        "wood_dark",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "roadside",
+        "lawn",
+        "courtyard"
+      ]
+    },
+    {
+      "name": "BlossomTree",
+      "node": "BlossomTree",
+      "display_name": "Paper blossom",
+      "category": "trees",
+      "dimensions": {
+        "width": 4.68812,
+        "height": 4.43959,
+        "depth": 3.23067
+      },
+      "bounds": {
+        "min": [
+          -2.217363119125366,
+          0,
+          -1.8213030099868774
+        ],
+        "max": [
+          2.470752000808716,
+          4.439586162567139,
+          1.4093689918518066
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -2.217363119125366,
+          -1.8213030099868774
+        ],
+        "max_xz": [
+          2.470752000808716,
+          1.4093689918518066
+        ]
+      },
+      "triangles": 1242,
+      "vertices": 2734,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "bark",
+        "bark_edge",
+        "blush",
+        "cream",
+        "mauve",
+        "pink",
+        "pollen",
+        "rose",
+        "wood_dark",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "roadside",
+        "lawn",
+        "courtyard"
+      ]
+    },
+    {
+      "name": "ColumnarStreetTree",
+      "node": "ColumnarStreetTree",
+      "display_name": "Columnar tree",
+      "category": "trees",
+      "dimensions": {
+        "width": 2.38586,
+        "height": 6.71019,
+        "depth": 2.0625
+      },
+      "bounds": {
+        "min": [
+          -1.2743409872055054,
+          0,
+          -1.0405839681625366
+        ],
+        "max": [
+          1.1115150451660156,
+          6.7101850509643555,
+          1.021914005279541
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.2743409872055054,
+          -1.0405839681625366
+        ],
+        "max_xz": [
+          1.1115150451660156,
+          1.021914005279541
+        ]
+      },
+      "triangles": 798,
+      "vertices": 1890,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "bark",
+        "bark_edge",
+        "deep",
+        "leaf",
+        "underleaf",
+        "wood_dark",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "roadside",
+        "lawn",
+        "courtyard"
+      ]
+    },
+    {
+      "name": "RoundCourtyardTree",
+      "node": "RoundCourtyardTree",
+      "display_name": "Round courtyard tree",
+      "category": "trees",
+      "dimensions": {
+        "width": 3.28143,
+        "height": 4.17191,
+        "depth": 2.81985
+      },
+      "bounds": {
+        "min": [
+          -1.654420018196106,
+          0,
+          -1.4483590126037598
+        ],
+        "max": [
+          1.6270109415054321,
+          4.171905994415283,
+          1.371487021446228
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.654420018196106,
+          -1.4483590126037598
+        ],
+        "max_xz": [
+          1.6270109415054321,
+          1.371487021446228
+        ]
+      },
+      "triangles": 932,
+      "vertices": 2196,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "bark",
+        "bark_edge",
+        "grass",
+        "leaf",
+        "underleaf",
+        "wood_dark",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "roadside",
+        "lawn",
+        "courtyard"
+      ]
+    },
+    {
+      "name": "LayeredRoundShrub",
+      "node": "LayeredRoundShrub",
+      "display_name": "Layered round shrub",
+      "category": "shrubs",
+      "dimensions": {
+        "width": 1.54025,
+        "height": 0.7605,
+        "depth": 1.38519
+      },
+      "bounds": {
+        "min": [
+          -0.7408779859542847,
+          0,
+          -0.6078159809112549
+        ],
+        "max": [
+          0.7993699908256531,
+          0.7605000138282776,
+          0.7773789763450623
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.7408779859542847,
+          -0.6078159809112549
+        ],
+        "max_xz": [
+          0.7993699908256531,
+          0.7773789763450623
+        ]
+      },
+      "triangles": 330,
+      "vertices": 834,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "deep",
+        "olive",
+        "sage"
+      ],
+      "suitable_for": [
+        "planting borders",
+        "tree beds",
+        "entry courts"
+      ]
+    },
+    {
+      "name": "LowHedge",
+      "node": "LowHedge",
+      "display_name": "Low hedge",
+      "category": "shrubs",
+      "dimensions": {
+        "width": 2.20093,
+        "height": 0.4,
+        "depth": 0.77799
+      },
+      "bounds": {
+        "min": [
+          -1.1159570217132568,
+          0,
+          -0.4075869917869568
+        ],
+        "max": [
+          1.0849709510803223,
+          0.4000000059604645,
+          0.370402991771698
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.1159570217132568,
+          -0.4075869917869568
+        ],
+        "max_xz": [
+          1.0849709510803223,
+          0.370402991771698
+        ]
+      },
+      "triangles": 240,
+      "vertices": 612,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "grass",
+        "leaf",
+        "underleaf"
+      ],
+      "suitable_for": [
+        "curbs",
+        "path edges",
+        "lawn framing"
+      ]
+    },
+    {
+      "name": "FloweringShrub",
+      "node": "FloweringShrub",
+      "display_name": "Flowering shrub",
+      "category": "shrubs",
+      "dimensions": {
+        "width": 1.73403,
+        "height": 0.75832,
+        "depth": 1.23338
+      },
+      "bounds": {
+        "min": [
+          -0.9491829872131348,
+          0,
+          -0.5715550184249878
+        ],
+        "max": [
+          0.7848449945449829,
+          0.7583199739456177,
+          0.6618239879608154
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.9491829872131348,
+          -0.5715550184249878
+        ],
+        "max_xz": [
+          0.7848449945449829,
+          0.6618239879608154
+        ]
+      },
+      "triangles": 513,
+      "vertices": 1167,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "blush",
+        "deep",
+        "gold",
+        "olive",
+        "rose",
+        "sage"
+      ],
+      "suitable_for": [
+        "planters",
+        "seating gardens",
+        "courtyards"
+      ]
+    },
+    {
+      "name": "CreamGoldFlowers",
+      "node": "CreamGoldFlowers",
+      "display_name": "Cream and gold",
+      "category": "flowers",
+      "dimensions": {
+        "width": 1.25781,
+        "height": 0.52387,
+        "depth": 1.05109
+      },
+      "bounds": {
+        "min": [
+          -0.5549209713935852,
+          0,
+          -0.5150870084762573
+        ],
+        "max": [
+          0.702892005443573,
+          0.5238749980926514,
+          0.5360040068626404
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.5549209713935852,
+          -0.5150870084762573
+        ],
+        "max_xz": [
+          0.702892005443573,
+          0.5360040068626404
+        ]
+      },
+      "triangles": 441,
+      "vertices": 999,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "butter",
+        "cream",
+        "gold",
+        "ivory",
+        "leaf",
+        "olive",
+        "pollen",
+        "sage"
+      ],
+      "suitable_for": [
+        "flowerbeds",
+        "tree wells",
+        "terraced planters"
+      ]
+    },
+    {
+      "name": "RoseLilacFlowers",
+      "node": "RoseLilacFlowers",
+      "display_name": "Rose and lilac",
+      "category": "flowers",
+      "dimensions": {
+        "width": 1.14843,
+        "height": 0.64125,
+        "depth": 0.97891
+      },
+      "bounds": {
+        "min": [
+          -0.5420470237731934,
+          0,
+          -0.5000799894332886
+        ],
+        "max": [
+          0.6063839793205261,
+          0.6412469744682312,
+          0.4788289964199066
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.5420470237731934,
+          -0.5000799894332886
+        ],
+        "max_xz": [
+          0.6063839793205261,
+          0.4788289964199066
+        ]
+      },
+      "triangles": 441,
+      "vertices": 999,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "lavender",
+        "leaf",
+        "lilac",
+        "olive",
+        "pink",
+        "pollen",
+        "rose",
+        "sage"
+      ],
+      "suitable_for": [
+        "flowerbeds",
+        "tree wells",
+        "terraced planters"
+      ]
+    },
+    {
+      "name": "CampusMixedFlowers",
+      "node": "CampusMixedFlowers",
+      "display_name": "Campus flower mix",
+      "category": "flowers",
+      "dimensions": {
+        "width": 1.3471,
+        "height": 0.58535,
+        "depth": 1.15462
+      },
+      "bounds": {
+        "min": [
+          -0.611814022064209,
+          0,
+          -0.575435996055603
+        ],
+        "max": [
+          0.7352830171585083,
+          0.5853520035743713,
+          0.5791869759559631
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.611814022064209,
+          -0.575435996055603
+        ],
+        "max_xz": [
+          0.7352830171585083,
+          0.5791869759559631
+        ]
+      },
+      "triangles": 441,
+      "vertices": 999,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "blush",
+        "butter",
+        "cream",
+        "gold",
+        "ivory",
+        "lavender",
+        "leaf",
+        "lilac",
+        "olive",
+        "pink",
+        "pollen",
+        "sage"
+      ],
+      "suitable_for": [
+        "flowerbeds",
+        "tree wells",
+        "terraced planters"
+      ]
+    },
+    {
+      "name": "BackrestBench",
+      "node": "BackrestBench",
+      "display_name": "Backrest bench",
+      "category": "benches",
+      "dimensions": {
+        "width": 1.98,
+        "height": 1.014,
+        "depth": 0.672
+      },
+      "bounds": {
+        "min": [
+          -0.9900000095367432,
+          0,
+          -0.36500000953674316
+        ],
+        "max": [
+          0.9900000095367432,
+          1.0140000581741333,
+          0.3070000112056732
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.9900000095367432,
+          -0.36500000953674316
+        ],
+        "max_xz": [
+          0.9900000095367432,
+          0.3070000112056732
+        ]
+      },
+      "triangles": 368,
+      "vertices": 644,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "ink",
+        "metal",
+        "metal_light",
+        "wood",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "campus pathways",
+        "tree shade",
+        "pocket gardens"
+      ]
+    },
+    {
+      "name": "CourtyardBench",
+      "node": "CourtyardBench",
+      "display_name": "Courtyard bench",
+      "category": "benches",
+      "dimensions": {
+        "width": 2.09,
+        "height": 0.88,
+        "depth": 0.794
+      },
+      "bounds": {
+        "min": [
+          -1.0449999570846558,
+          0,
+          -0.4099999964237213
+        ],
+        "max": [
+          1.0449999570846558,
+          0.8799999952316284,
+          0.3840000033378601
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.0449999570846558,
+          -0.4099999964237213
+        ],
+        "max_xz": [
+          1.0449999570846558,
+          0.3840000033378601
+        ]
+      },
+      "triangles": 220,
+      "vertices": 384,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "edge",
+        "ivory",
+        "kraft",
+        "metal",
+        "metal_light",
+        "stone",
+        "wood",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "plazas",
+        "promenades",
+        "outdoor seating"
+      ]
+    },
+    {
+      "name": "RectangularPlanter",
+      "node": "RectangularPlanter",
+      "display_name": "Rectangular planter",
+      "category": "planters",
+      "dimensions": {
+        "width": 2.48,
+        "height": 0.44,
+        "depth": 1.12
+      },
+      "bounds": {
+        "min": [
+          -1.2400000095367432,
+          0,
+          -0.5600000023841858
+        ],
+        "max": [
+          1.2400000095367432,
+          0.4399999976158142,
+          0.5600000023841858
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.2400000095367432,
+          -0.5600000023841858
+        ],
+        "max_xz": [
+          1.2400000095367432,
+          0.5600000023841858
+        ]
+      },
+      "triangles": 104,
+      "vertices": 192,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "clay",
+        "clay_dark",
+        "clay_light",
+        "earth",
+        "edge",
+        "kraft"
+      ],
+      "suitable_for": [
+        "entry paths",
+        "building thresholds"
+      ],
+      "planting_areas": [
+        {
+          "center": [
+            0,
+            0.335,
+            0
+          ],
+          "width": 2.21,
+          "depth": 0.8500000000000001,
+          "shape": "rectangle"
+        }
+      ]
+    },
+    {
+      "name": "PolygonTreeWell",
+      "node": "PolygonTreeWell",
+      "display_name": "Polygon tree well",
+      "category": "planters",
+      "dimensions": {
+        "width": 2,
+        "height": 0.35,
+        "depth": 1.90211
+      },
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.9510570168495178
+        ],
+        "max": [
+          1,
+          0.3499999940395355,
+          0.9510570168495178
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1,
+          -0.9510570168495178
+        ],
+        "max_xz": [
+          1,
+          0.9510570168495178
+        ]
+      },
+      "triangles": 132,
+      "vertices": 240,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "clay_light",
+        "earth",
+        "edge",
+        "kraft",
+        "stone"
+      ],
+      "suitable_for": [
+        "courtyard trees",
+        "seat terraces"
+      ],
+      "planting_areas": [
+        {
+          "center": [
+            0,
+            0.245,
+            0
+          ],
+          "width": 1.624,
+          "depth": 1.624,
+          "shape": "disc"
+        }
+      ]
+    },
+    {
+      "name": "TerracedPlanter",
+      "node": "TerracedPlanter",
+      "display_name": "Terraced planter",
+      "category": "planters",
+      "dimensions": {
+        "width": 2.78,
+        "height": 0.679,
+        "depth": 1.76
+      },
+      "bounds": {
+        "min": [
+          -1.3899999856948853,
+          0,
+          -0.9319999814033508
+        ],
+        "max": [
+          1.3899999856948853,
+          0.6790000200271606,
+          0.828000009059906
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.3899999856948853,
+          -0.9319999814033508
+        ],
+        "max_xz": [
+          1.3899999856948853,
+          0.828000009059906
+        ]
+      },
+      "triangles": 256,
+      "vertices": 480,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "clay",
+        "clay_light",
+        "earth",
+        "edge",
+        "kraft",
+        "stone"
+      ],
+      "suitable_for": [
+        "seating pockets",
+        "flower islands"
+      ],
+      "planting_areas": [
+        {
+          "center": [
+            -0.64,
+            0.323,
+            0.373
+          ],
+          "width": 0.8939999999999999,
+          "depth": 0.5559999999999999,
+          "shape": "rectangle"
+        },
+        {
+          "center": [
+            0.64,
+            0.323,
+            0.373
+          ],
+          "width": 0.8939999999999999,
+          "depth": 0.5559999999999999,
+          "shape": "rectangle"
+        },
+        {
+          "center": [
+            0,
+            0.574,
+            -0.48
+          ],
+          "width": 2.2399999999999998,
+          "depth": 0.5599999999999999,
+          "shape": "rectangle"
+        }
+      ]
+    },
+    {
+      "name": "CampusStreetLamp",
+      "node": "CampusStreetLamp",
+      "display_name": "Campus street lamp",
+      "category": "lights",
+      "dimensions": {
+        "width": 0.54,
+        "height": 3.847,
+        "depth": 1.436
+      },
+      "bounds": {
+        "min": [
+          -0.27000001072883606,
+          0,
+          -0.3310000002384186
+        ],
+        "max": [
+          0.27000001072883606,
+          3.8469998836517334,
+          1.1050000190734863
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.27000001072883606,
+          -0.3310000002384186
+        ],
+        "max_xz": [
+          0.27000001072883606,
+          1.1050000190734863
+        ]
+      },
+      "triangles": 220,
+      "vertices": 394,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "frost",
+        "ink",
+        "kraft",
+        "metal",
+        "metal_light",
+        "stone"
+      ],
+      "suitable_for": [
+        "roadsides",
+        "crossings",
+        "access lanes"
+      ]
+    },
+    {
+      "name": "PromenadeLamp",
+      "node": "PromenadeLamp",
+      "display_name": "Promenade lamp",
+      "category": "lights",
+      "dimensions": {
+        "width": 0.582,
+        "height": 2.412,
+        "depth": 0.582
+      },
+      "bounds": {
+        "min": [
+          -0.29100000858306885,
+          0,
+          -0.29100000858306885
+        ],
+        "max": [
+          0.29100000858306885,
+          2.4119999408721924,
+          0.29100000858306885
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.29100000858306885,
+          -0.29100000858306885
+        ],
+        "max_xz": [
+          0.29100000858306885,
+          0.29100000858306885
+        ]
+      },
+      "triangles": 240,
+      "vertices": 436,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "frost",
+        "ink",
+        "ivory",
+        "metal",
+        "metal_light",
+        "stone"
+      ],
+      "suitable_for": [
+        "walkways",
+        "planters",
+        "entry courts"
+      ]
+    },
+    {
+      "name": "WayfindingSign",
+      "node": "WayfindingSign",
+      "display_name": "Wayfinding sign",
+      "category": "signs",
+      "dimensions": {
+        "width": 1.88,
+        "height": 2.701,
+        "depth": 0.46
+      },
+      "bounds": {
+        "min": [
+          -0.9399999976158142,
+          0,
+          -0.2549999952316284
+        ],
+        "max": [
+          0.9399999976158142,
+          2.7009999752044678,
+          0.20499999821186066
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.9399999976158142,
+          -0.2549999952316284
+        ],
+        "max_xz": [
+          0.9399999976158142,
+          0.20499999821186066
+        ]
+      },
+      "triangles": 200,
+      "vertices": 354,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "clay",
+        "edge",
+        "gold",
+        "ink",
+        "kraft",
+        "label",
+        "metal",
+        "stone",
+        "teal"
+      ],
+      "suitable_for": [
+        "junctions",
+        "entry paths"
+      ],
+      "panels": [
+        {
+          "name": "arrow_1",
+          "center": [
+            0.3854,
+            2.4,
+            0.12
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "width": 0.5357999999999999,
+          "height": 0.139
+        },
+        {
+          "name": "arrow_2",
+          "center": [
+            -0.3854,
+            2.055,
+            0.12
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "width": 0.5357999999999999,
+          "height": 0.139
+        },
+        {
+          "name": "arrow_3",
+          "center": [
+            0.3157,
+            1.71,
+            0.12
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "width": 0.43889999999999996,
+          "height": 0.139
+        }
+      ]
+    },
+    {
+      "name": "CampusMapKiosk",
+      "node": "CampusMapKiosk",
+      "display_name": "Campus map kiosk",
+      "category": "signs",
+      "dimensions": {
+        "width": 1.56,
+        "height": 2.00299,
+        "depth": 0.64249
+      },
+      "bounds": {
+        "min": [
+          -0.7799999713897705,
+          0,
+          -0.4259999990463257
+        ],
+        "max": [
+          0.7799999713897705,
+          2.0029940605163574,
+          0.21648800373077393
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.7799999713897705,
+          -0.4259999990463257
+        ],
+        "max_xz": [
+          0.7799999713897705,
+          0.21648800373077393
+        ]
+      },
+      "triangles": 132,
+      "vertices": 228,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "edge",
+        "ink",
+        "kraft",
+        "label",
+        "metal",
+        "metal_light",
+        "stone"
+      ],
+      "suitable_for": [
+        "campus plazas",
+        "public entrances"
+      ],
+      "panels": [
+        {
+          "name": "campus_map",
+          "center": [
+            0.0,
+            1.48316,
+            0.0395
+          ],
+          "normal": [
+            0.0,
+            0.35496,
+            0.93488
+          ],
+          "width": 1.27,
+          "height": 0.8
+        }
+      ]
+    },
+    {
+      "name": "TeachingNoticeBoard",
+      "node": "TeachingNoticeBoard",
+      "display_name": "Notice board",
+      "category": "signs",
+      "dimensions": {
+        "width": 2.095,
+        "height": 2.347,
+        "depth": 0.598
+      },
+      "bounds": {
+        "min": [
+          -1.0475000143051147,
+          0,
+          -0.28999999165534973
+        ],
+        "max": [
+          1.0475000143051147,
+          2.3469998836517334,
+          0.30799999833106995
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.0475000143051147,
+          -0.28999999165534973
+        ],
+        "max_xz": [
+          1.0475000143051147,
+          0.30799999833106995
+        ]
+      },
+      "triangles": 184,
+      "vertices": 324,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "clay",
+        "clay_light",
+        "ink",
+        "kraft",
+        "label",
+        "metal",
+        "stone",
+        "wood",
+        "wood_dark",
+        "wood_light"
+      ],
+      "suitable_for": [
+        "teaching buildings",
+        "student paths"
+      ],
+      "panels": [
+        {
+          "name": "notices",
+          "center": [
+            0.0,
+            1.522,
+            0.105
+          ],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "width": 1.51,
+          "height": 0.68
+        }
+      ]
+    },
+    {
+      "name": "CampusBicycle",
+      "node": "CampusBicycle",
+      "display_name": "Campus bicycle",
+      "category": "cycling",
+      "dimensions": {
+        "width": 0.57548,
+        "height": 1.05701,
+        "depth": 2.047
+      },
+      "bounds": {
+        "min": [
+          -0.28773799538612366,
+          0,
+          -1.0140000581741333
+        ],
+        "max": [
+          0.28773799538612366,
+          1.0570119619369507,
+          1.0329999923706055
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -0.28773799538612366,
+          -1.0140000581741333
+        ],
+        "max_xz": [
+          0.28773799538612366,
+          1.0329999923706055
+        ]
+      },
+      "triangles": 818,
+      "vertices": 1592,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "clay",
+        "dark",
+        "edge",
+        "ink",
+        "metal",
+        "stone",
+        "wood",
+        "wood_dark"
+      ],
+      "suitable_for": [
+        "parking racks",
+        "cycle shelters",
+        "campus approaches"
+      ]
+    },
+    {
+      "name": "ModularCycleRack",
+      "node": "ModularCycleRack",
+      "display_name": "Modular cycle rack",
+      "category": "cycling",
+      "dimensions": {
+        "width": 2.71,
+        "height": 0.59251,
+        "depth": 0.75
+      },
+      "bounds": {
+        "min": [
+          -1.3550000190734863,
+          0,
+          -0.375
+        ],
+        "max": [
+          1.3550000190734863,
+          0.5925080180168152,
+          0.375
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.3550000190734863,
+          -0.375
+        ],
+        "max_xz": [
+          1.3550000190734863,
+          0.375
+        ]
+      },
+      "triangles": 312,
+      "vertices": 600,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "ink",
+        "kraft",
+        "metal",
+        "metal_light",
+        "stone"
+      ],
+      "suitable_for": [
+        "parking pockets",
+        "cycle shelters"
+      ]
+    },
+    {
+      "name": "CampusCycleShelter",
+      "node": "CampusCycleShelter",
+      "display_name": "Campus cycle shelter",
+      "category": "cycling",
+      "dimensions": {
+        "width": 4.98,
+        "height": 2.71197,
+        "depth": 2.90936
+      },
+      "bounds": {
+        "min": [
+          -2.490000009536743,
+          0,
+          -1.4323350191116333
+        ],
+        "max": [
+          2.490000009536743,
+          2.7119719982147217,
+          1.4770289659500122
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -2.490000009536743,
+          -1.4323350191116333
+        ],
+        "max_xz": [
+          2.490000009536743,
+          1.4770289659500122
+        ]
+      },
+      "triangles": 792,
+      "vertices": 1496,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "edge",
+        "ink",
+        "kraft",
+        "metal",
+        "metal_light",
+        "stone"
+      ],
+      "suitable_for": [
+        "bicycle courts",
+        "covered parking"
+      ]
+    },
+    {
+      "name": "CampusPathSegment",
+      "node": "CampusPathSegment",
+      "display_name": "Campus paving",
+      "category": "ground",
+      "dimensions": {
+        "width": 3.0,
+        "height": 0.086,
+        "depth": 2
+      },
+      "bounds": {
+        "min": [
+          -1.5,
+          0,
+          -1
+        ],
+        "max": [
+          1.5,
+          0.0860000029206276,
+          1
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -1.5,
+          -1
+        ],
+        "max_xz": [
+          1.5,
+          1
+        ]
+      },
+      "triangles": 72,
+      "vertices": 136,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "ivory",
+        "kraft",
+        "pavement"
+      ],
+      "suitable_for": [
+        "promenades",
+        "sidewalks",
+        "courtyard links"
+      ]
+    },
+    {
+      "name": "CampusLawnPanel",
+      "node": "CampusLawnPanel",
+      "display_name": "Campus lawn",
+      "category": "ground",
+      "dimensions": {
+        "width": 4,
+        "height": 0.104,
+        "depth": 3.0
+      },
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1.5
+        ],
+        "max": [
+          2,
+          0.10400000214576721,
+          1.5
+        ]
+      },
+      "footprint": {
+        "min_xz": [
+          -2,
+          -1.5
+        ],
+        "max_xz": [
+          2,
+          1.5
+        ]
+      },
+      "triangles": 80,
+      "vertices": 128,
+      "primitives": 1,
+      "material": "CampusPaper",
+      "palette": [
+        "grass",
+        "kraft",
+        "underleaf",
+        "verge"
+      ],
+      "suitable_for": [
+        "lawn plots",
+        "planting edges",
+        "campus islands"
+      ]
+    }
+  ]
+}

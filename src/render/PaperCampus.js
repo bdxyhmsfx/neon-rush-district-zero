@@ -1,27 +1,42 @@
+import { panorama } from './SpringVista.js';
+import { cardstock, roadTexture } from './SpringCard.js';
+import { gateway, gymnasium, grandstand } from './SpringArchitecture.js';
 import * as THREE from 'three';
 import { BUILDINGS } from '../track/pingfeng.js';
 import { seededRandom, TAU } from '../core/math.js';
 import { Batch, COLUMN, box, mesh } from './kit.js';
-import { LEAF, oval, paper, paperSign, prism, ribbon } from './paper.js';
+import { oval, paper, paperSign, prism, ribbon } from './paper.js';
+import { CampusScenery, campusEntrance } from './CampusScenery.js';
+import { CampusTeachingBuilding, TEACHING_BUILDING_SITE } from './CampusTeachingBuilding.js';
+import { CampusLibraryBuilding } from './CampusLibraryBuilding.js';
+import { CampusPilotLandscape } from './CampusPilotLandscape.js';
 
 const groundLevel = 0.17;
-const matte = '#eee1b8';
+
 
 export class PaperCampus {
-  constructor(scene, track) {
+  constructor(scene, track, placement) {
     this.track = track;
+    this.placement = placement;
     this.root = new THREE.Group();
     this.detail = new THREE.Group();
     this.plants = new THREE.Group();
     this.root.add(this.detail, this.plants);
     scene.add(this.root);
+    this.stock = cardstock();
     this.book();
     this.roads();
-    this.landscape();
     this.buildings();
     this.stadium();
     this.gates();
+    this.scenery = new CampusScenery(this.root, this.track, this.placement);
+    this.pilot = new CampusPilotLandscape(this.root, track, placement, this.libraryEntrance);
+    this.landscape();
+
+    this.backdrop=new THREE.Group();
+    this.root.add(this.backdrop);
     this.hills();
+    this.vista=panorama(this.root,this.stock);
   }
 
   book() {
@@ -31,18 +46,8 @@ export class PaperCampus {
       box(this.root, paper(index % 2 ? '#e1cba3' : '#f2ddb6'), 10+index*0.51, -4.14+index*0.48, 3,
         656-index*0.48, 0.47, 365-index*0.43);
     }
-    const sheet = box(this.root, paper('#ede4c5'), 12, -0.34, 3, 652, 0.68, 362);
+    const sheet = box(this.root, paper('#9cc75c'), 12, -0.34, 3, 652, 0.68, 362);
     sheet.receiveShadow = true;
-    const folds = new Batch(this.root);
-    for (let x = -300; x < 328; x += 22) {
-      folds.box(paper('#dfd2ae'), x, 0.004, 3, 0.1, 0.008, 345);
-    }
-    for (let z = -160; z < 180; z += 22) {
-      folds.box(paper('#dfd2ae'), 12, 0.008, z, 629, 0.008, 0.1);
-    }
-    folds.box(paper('#afa78a'), 7, 0.016, 3, 0.8, 0.01, 358);
-    for (let z = -163; z < 172; z += 18) folds.box(paper('#917c61'), 7, 0.09, z, 2.2, 0.16, 0.16);
-    folds.flush();
   }
 
   roads() {
@@ -50,21 +55,20 @@ export class PaperCampus {
     const outer = (s) => track.halfWidth(s);
     const inner = (s) => -outer(s);
     mesh(this.root, ribbon(track, (s) => inner(s)-0.35, (s) => outer(s)+0.35, 0.077), paper('#797761'));
-    const road = mesh(this.root, ribbon(track, inner, outer, groundLevel), paper('#aaa18a'));
+    const roadGeometry = ribbon(track, inner, outer, groundLevel);
+    const roadPaper = new THREE.MeshLambertMaterial({ map: roadTexture() });
+    const road = mesh(this.root, roadGeometry, roadPaper);
     road.receiveShadow = true;
-    mesh(this.root, ribbon(track, (s) => inner(s)+0.19, (s) => inner(s)+0.37, 0.179), paper('#f8ebcd'));
-    mesh(this.root, ribbon(track, (s) => outer(s)-0.37, (s) => outer(s)-0.19, 0.179), paper('#f8ebcd'));
+    mesh(this.root, ribbon(track, (s) => inner(s)+0.19, (s) => inner(s)+0.37, 0.179), paper('#fff4ed'));
+    mesh(this.root, ribbon(track, (s) => outer(s)-0.37, (s) => outer(s)-0.19, 0.179), paper('#fff4ed'));
     const batch = new Batch(this.root);
     for (let s = 3; s < track.length; s += 6) {
       const center = track.pose(s);
-      batch.box(paper('#e7dac0'), center.x, 0.184, center.z, 0.13, 0.012, 2.15, center.yaw);
-      const curving = Math.abs(track.curvature(s)) > 0.018;
-      for (const side of [-1, 1]) {
-        if (!curving && s > 46 && s < track.length - 25) continue;
-        const p = track.pose(s, side * (outer(s) - 0.54));
-        const alt = track.pose(s + 1.85, side * (outer(s + 1.85) - 0.54));
-        batch.box(paper('#cb674e'), p.x, 0.191, p.z, 0.53, 0.021, 1.6, p.yaw);
-        batch.box(paper('#ffebcf'), alt.x, 0.191, alt.z, 0.53, 0.021, 1.6, alt.yaw);
+      batch.box(paper('#fffaf5'), center.x, 0.184, center.z, 0.16, 0.012, 2.15, center.yaw);
+      for (const side of [-1,1]) {
+        if(Math.abs(track.curvature(s)) < .036) continue;
+        const p = track.pose(s, side * (outer(s) - .49));
+        batch.box(paper('#dc5262'), p.x, .191, p.z, .28, .025, 1.62, p.yaw);
       }
     }
     for (let n = -6; n <= 6; n++) {
@@ -73,14 +77,18 @@ export class PaperCampus {
         batch.box(paper((n+row)%2 ? '#675b4d' : '#f7eed7'), p.x, 0.204, p.z, 0.82, 0.03, 0.53, p.yaw);
       }
     }
-    const edging = paper('#aaa17a');
-    const post = paper('#e5d2a1');
-    for (let s = 1.5; s < track.length; s += 3) {
-      for (const side of [-1, 1]) {
-        const p = track.pose(s, side * (outer(s) + .86));
-        batch.box(edging, p.x, .48, p.z, .15, .29, 3.08, p.yaw);
-        if (Math.floor(s / 3) % 3 === 0) {
-          batch.box(post, p.x, .39, p.z, .25, .78, .25, p.yaw);
+    const stone = paper('#ffe8d4');
+    for(let s=1.5;s<track.length;s+=3) for(const side of [-1,1]){
+      const p=track.pose(s, side*(outer(s)+.87));
+      const field=s>354 && s<503 && side>0;
+      const material=field?paper('#233f47'):stone;
+      const height=field?1.04:.49;
+      batch.box(material,p.x,height,p.z,.116,.125,3.1,p.yaw);
+      batch.box(material,p.x,height*.6,p.z,.12,height,.12,p.yaw);
+      if(field){
+        for(const sign of [-1,1]){
+          const q=track.pose(s+sign*.75,side*(outer(s+sign*.75)+.87));
+          batch.box(paper(sign<0?'#e73f53':'#ffb526'),q.x,.86,q.z,.08,.46,.56,q.yaw,.79*sign);
         }
       }
     }
@@ -89,27 +97,48 @@ export class PaperCampus {
 
   hills() {
     const random = seededRandom(62493);
-    const fold = new THREE.ConeGeometry(.5, 1, 5);
-    const pigments = ['#9ca27d', '#b4b294', '#95a289', '#b4ba99'].map(paper);
-    const folds = new Batch(this.root);
-    const add = (x, z, height, width, tint) =>
-      folds.add(fold, pigments[tint], x, -4 + height * .48, z, width, height, width * .82, random() * Math.PI);
-    for (let i = 0; i < 9; i++) {
-      add(-386 + i * 96, -195 - random() * 48, 29 + random() * 51, 121 + random() * 59, i % 4);
+    function ridge(parent, origin, direction, width, relief, heights, color) {
+      const rows = [];
+      for (let j = 0; j < heights.length; j++) {
+        const offset = (j / (heights.length - 1) - .5) * width + (random() - .5) * 18;
+        const h = heights[j] * 1.13;
+        const point = (down, y) => [origin[0] + direction[0] * offset - direction[1] * down, y,
+          origin[1] + direction[1] * offset + direction[0] * down];
+        rows.push([point(55, -8.3), point(27 + random() * 13, h * (.37 + random() * .23)),
+          point(relief * (random() - .5), h), point(-48, -7.5)]);
+      }
+      const position = [];
+      const shades = [];
+      const ink = new THREE.Color(color);
+      function face(a, b, c, tint) {
+        position.push(...a, ...b, ...c);
+        for (let i = 0; i < 3; i++) shades.push(ink.r * tint, ink.g * tint, ink.b * tint);
+      }
+      for (let j = 1; j < rows.length; j++) for (let k = 0; k < 3; k++) {
+        const a = rows[j - 1], b = rows[j];
+        const shade = k === 0 ? .81 : .92;
+        face(a[k], b[k], a[k + 1], shade + .13 * random());
+        face(a[k + 1], b[k], b[k + 1], shade + .16 * random());
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+      geometry.computeVertexNormals();
+      mesh(parent, geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     }
-    for (let i = 0; i < 4; i++) {
-      add(-375 - random() * 48, -126 + i * 80, 23 + random() * 39, 86 + random() * 46, (i + 2) % 4);
-      add(355 + random() * 40, -126 + i * 80, 22 + random() * 49, 86 + random() * 49, (i + 1) % 4);
-    }
-    folds.flush();
+    ridge(this.backdrop, [-35, -363], [1, 0], 980, 22, [7, 82, 122, 68, 106, 87, 47, 101, 51, 99, 62, 7], '#559cc1');
+    ridge(this.backdrop, [8, -286], [1, 0], 905, 37, [2, 59, 75, 43, 83, 62, 30, 64, 28, 57, 68, 3], '#4898ab');
+    ridge(this.backdrop, [18, -226], [1, 0], 846, 40, [2, 28, 49, 31, 57, 26, 48, 24, 56, 36, 53, 2], '#378378');
+    ridge(this.backdrop, [-382, 1], [0, -1], 457, 31, [4, 31, 56, 37, 51, 23, 53, 35, 4], '#5da279');
+    ridge(this.backdrop, [403, -4], [0, 1], 408, 34, [4, 32, 53, 40, 48, 23, 51, 19, 4], '#54968b');
   }
 
   landscape() {
     const shapes = [
-      [-198, -42, 60, 48, '#cbd09e'], [-200, 51, 82, 41, '#d1ce9e'], [-142, 10, 43, 44, '#b3bc82'],
-      [-122, 58, 53, 30, '#b1b983'], [-17, -56, 131, 45, '#bdc895'], [150, -21, 49, 41, '#c6bd8c'],
-      [223, -56, 85, 37, '#c1c18c'], [209, 65, 70, 35, '#b4be89'], [47, 87, 109, 39, '#c3ca97'],
-      [-19, -148, 190, 21, '#b2bd90'],
+      [-198, -42, 60, 48, '#a5c95c'], [-200, 51, 82, 41, '#d1ce9e'], [-142, 10, 43, 44, '#b3bc82'],
+      [-122, 58, 53, 30, '#b1b983'], [-17, -56, 131, 45, '#80ae58'], [150, -21, 49, 41, '#c6bd8c'],
+      [223, -56, 85, 37, '#9cc453'], [209, 65, 70, 35, '#77b34a'], [47, 87, 109, 39, '#c3ca97'],
+      [-19, -148, 190, 21, '#8ebb58'],
     ];
     for (const [index, [x, z, w, d, color]] of shapes.entries()) {
       // Give overlapping lawns distinct heights below the road shoulder.
@@ -119,49 +148,46 @@ export class PaperCampus {
     mesh(this.root, prism(oval(-118,52,33,17), 0.085), paper('#77a8a2'), 0, 0.02, 0);
     const batch = new Batch(this.plants);
     const random = seededRandom(640012);
-    const paints = ['#788e58', '#9eae68', '#c4b66a', '#8caa69', '#d1ac76'].map(paper);
-    for (let i = 0; i < 460; i++) {
-      const x = -305 + random()*627;
-      const z = -161 + random()*327;
-      if (this.track.project(x,z).distance < 10 || ((x+118)/40)**2+((z-52)/25)**2 < 1
-          || (x/76)**2+((z+46)/43)**2 < 1
-          || BUILDINGS.some((b) => Math.abs(x-b.x)<b.w/2+3 && Math.abs(z-b.z)<b.depth/2+3)) continue;
-      const h = 2.3 + random()*6.2;
-      const radius = 1.6 + random()*2.2;
-      const yaw = random()*TAU;
-      batch.add(COLUMN, paper('#9d7550'), x, h*.31, z, .42, h*.57, .42);
-      batch.add(LEAF, paints[i%paints.length], x, h*.72, z, radius*1.5, h*.93, radius*1.48, yaw, .12);
-      batch.add(LEAF, paints[(i+1)%paints.length], x+.4, h*.98, z-.25, radius*1.01, h*.53, radius*.95, yaw+.4, -.11);
-      batch.add(LEAF, paper('#adad7e'), x+1.4, .17, z+1.05, radius*1.6, .16, radius*1.42, yaw);
-    }
     for (let i = 0; i < 17; i++) {
       const x = -143 + random()*47;
       const z = 44 + random()*15;
       batch.box(paper('#b8cfc0'), x, .122, z, 1.7+random()*4, .024, .13);
     }
     batch.flush();
-    const props = new Batch(this.root);
-    for (let s = 12; s < this.track.length; s += 28) {
-      const side = Math.floor(s/28) % 2 ? 1 : -1;
-      const p = this.track.pose(s, side*(this.track.halfWidth(s)+1.39));
-      props.box(paper('#7a8168'), p.x, 1.61, p.z, .112, 3.19, .115, p.yaw);
-      props.box(paper('#f2d08b'), p.x, 3.23, p.z, .44, .24, .44, p.yaw);
-      props.box(paper('#586b56'), p.x, 3.38, p.z, .51, .11, .51, p.yaw);
-    }
-    props.flush();
   }
 
   buildings() {
     const bWindows = new Batch(this.detail);
-    const signs = ['library','gym','hall','boyi','west-a','east-a','jixian','yangxian'];
+    const entrances = new Batch(this.root);
+    const signs = ['library','gym','hall','boyi','law','west-a','east-a','jixian','yangxian'];
+    for (const spec of BUILDINGS) {
+      this.placement.reserve({ ...spec, width: spec.w * 1.075, depth: spec.depth * 1.075 });
+    }
     for (const spec of BUILDINGS) {
       const { x,z,w,depth,yaw,footprint,roofType,floorsEstimate: floors,heightEstimate: h } = spec;
+      if (spec.id === 'gym') {
+        gymnasium(this.root,this.stock,spec);
+        paperSign(this.root,spec.sourceName,spec.english,x-26.17*Math.sin(yaw),6.55,z+26.17*Math.cos(yaw),9,1.55,yaw,'#9d3e46');
+        this.placement.reserve({x:x-25*Math.sin(yaw),z:z+25*Math.cos(yaw),width:19.1,depth:8.6,yaw});
+        continue;
+      }
       const local = footprint.map(([u,v]) => [u-x,v-z]);
-      const body = paper(spec.facadePrimaryColor);
-      const trim = paper(spec.facadeSecondaryColor);
+      const refined = spec.id === 'boyi' || spec.id === 'law';
+      const library = spec.id === 'library';
+      const body = paper(library ? '#e8dfc9' : spec.massingType === 'dorm' ? '#d67a68' : '#da7960');
+      const trim = paper(library ? '#557b71' : '#3d4966');
       const group = new THREE.Group();
       group.position.set(x, 0.10, z);
-      this.root.add(group);
+      const libraryFallback = library ? new THREE.Group() : null;
+      if (libraryFallback) {
+        libraryFallback.name = 'Original library fallback';
+        libraryFallback.add(group);
+        this.root.add(libraryFallback);
+      } else this.root.add(group);
+      const fallbackWindows = spec.id === TEACHING_BUILDING_SITE ? new THREE.Group() : null;
+      const libraryWindows = library ? new THREE.Group() : null;
+      const facade = libraryWindows ?? fallbackWindows;
+      const windowBatch = facade ? new Batch(facade) : bWindows;
       const base = mesh(group, prism(local.map(([u,v])=>[u*1.065,v*1.065]), .29), paper('#c6aa79'));
       base.receiveShadow = true;
       const walls = mesh(group, prism(local, h), body, 0, .29, 0);
@@ -169,25 +195,23 @@ export class PaperCampus {
       const rim = local.map(([u,v])=>[u*1.04,v*1.04]);
       mesh(group, prism(rim,.53), trim, 0, h+.29,0).castShadow = true;
       mesh(group, prism(rim,.185), paper('#f7dfb3'), 0, h+.82,0);
+      if (refined) mesh(group, prism(local.map(([u, v]) => [u * 1.058, v * 1.058]), .16),
+        paper('#efe4cd'), 0, h + 1.0, 0).castShadow = true;
       if (roofType === 'folded-dome') {
-        const roof = mesh(group, new THREE.SphereGeometry(1, 14, 5, 0, TAU, 0, Math.PI/2), trim, 0,h+1,0);
+        const fold = trim.clone();
+        fold.flatShading = true;
+        const roof = mesh(group, new THREE.SphereGeometry(1, 14, 5, 0, TAU, 0, Math.PI/2), fold, 0,h+1,0);
         roof.scale.set(w*.39, 7.25, depth*.39);
         roof.castShadow = true;
+        const cornice = mesh(group, COLUMN, paper('#b4bf96'), 0, h + 1.23, 0);
+        cornice.scale.set(w * .824, .29, depth * .823);
         const steps = mesh(group, COLUMN, paper('#e8ce9d'),0,h+1.25,0);
         steps.scale.set(w*.81,.72,depth*.8);
         for (let i = 1; i <= 3; i++) {
-          const arc = mesh(group, new THREE.TorusGeometry(1,.012,5,30), paper('#a1b3a0'),0,h+1+i*1.61,0);
+          const arc = mesh(group, new THREE.TorusGeometry(1,.016,5,30), paper('#abc3a8'),0,h+1+i*1.61,0);
           const u = Math.sqrt(1-(i*1.61/7.25)**2);
           arc.scale.set(w*.39*u, depth*.39*u, 5);
           arc.rotation.x = -Math.PI/2;
-        }
-      } else if (roofType === 'twin-fold') {
-        for (const side of [-1,1]) {
-          const roof = mesh(group, new THREE.ConeGeometry(1,1,4), trim, side*w*.25,h+2.8,0);
-          roof.rotation.y = Math.PI/4;
-          roof.scale.set(w*.36,4.9,depth*.71);
-          roof.castShadow = true;
-          box(group,paper('#cbd2ad'),side*w*.25,h+1.03,0,w*.45,.21,depth*.97);
         }
       } else {
         box(group,trim,-w*.22,h+1.32,-depth*.23,w*.13,1.1,depth*.24,yaw);
@@ -198,50 +222,82 @@ export class PaperCampus {
         const nx = (bz-az)/len;
         const nz = (ax-bx)/len;
         const heading = Math.atan2(bz-az,bx-ax);
+        if (!library && !fallbackWindows) {
+          const count=Math.max(1,Math.round(len/7));
+          for(let i=0;i<count;i++){
+            const t=(i+.02)/count;
+            windowBatch.box(paper('#ffe8cc'),ax+(bx-ax)*t+nx*.16,h/2+.28,az+(bz-az)*t+nz*.16,.48,h,.52,heading);
+          }
+          windowBatch.box(paper('#ffefd7'),(ax+bx)/2,h+.21,(az+bz)/2,len+.65,.31,.94,heading);
+        }
         const cols = Math.max(1, Math.round(len/4.1));
         for (let floor = 0; floor < floors; floor++) {
           const y = .62 + (floor+.49)*h/floors;
-          bWindows.box(paper('#f5d9ae'),(ax+bx)/2+nx*.045,y-.74,(az+bz)/2+nz*.045,len*.995,.14,.12,heading);
+          windowBatch.box(paper(library ? '#f7ead0' : '#f5d9ae'),(ax+bx)/2+nx*.045,y-.74,(az+bz)/2+nz*.045,len*.995,.14,.12,heading);
           for (let column = 0; column < cols; column++) {
             const u = (column+.5)/cols;
             const px = ax+(bx-ax)*u+nx*.065;
             const pz = az+(bz-az)*u+nz*.065;
-            bWindows.box(paper('#8c8e76'),px,y,pz,Math.min(2.7,len/cols*.76),1.36,.145,heading);
-            bWindows.box(paper((edge+column+floor)%5===0 ? '#a3b4a4' : '#647a75'),px+nx*.088,y+.045,pz+nz*.088,
+            windowBatch.box(paper(library ? '#47655d' : '#fff0d5'),px,y,pz,
+              Math.min(2.7,len/cols*.76),1.36,.145,heading);
+            windowBatch.box(paper((edge+column+floor)%5===0 ? '#8193a9' : '#3b5169'),px+nx*.088,y+.045,pz+nz*.088,
               Math.min(2.46,len/cols*.7),1.13,.088,heading);
-            bWindows.box(paper('#ebcead'),px+nx*.12,y,pz+nz*.12,.09,1.15,.094,heading);
+            windowBatch.box(paper('#ebcead'),px+nx*.12,y,pz+nz*.12,.09,1.15,.094,heading);
+            windowBatch.box(paper('#f4e6ce'), px + nx * .13, y - .64, pz + nz * .13,
+              Math.min(2.86, len / cols * .81), .122, .27, heading);
           }
         }
       }
+      if (fallbackWindows) {
+        windowBatch.flush();
+        this.detail.add(fallbackWindows);
+        this.teachingBuilding = new CampusTeachingBuilding({
+          parent: this.root, site: spec, placement: this.placement, fallback: group, fallbackWindows,
+        });
+      }
       if (signs.includes(spec.id)) {
-        const road = this.track.project(x,z);
-        const size = Math.hypot(road.x-x,road.z-z);
-        const dx = (road.x-x)/size;
-        const dz = (road.z-z)/size;
-        const distance = Math.min(spec.w*.51/Math.max(.01,Math.abs(dx)),depth*.51/Math.max(.01,Math.abs(dz)));
-        const signX = x+dx*(distance+.45);
-        const signZ = z+dz*(distance+.45);
-        const orientation = Math.atan2(-dx,dz);
-        const signWidth = Math.min(w*.57,15);
-        paperSign(this.root,spec.sourceName,spec.english,signX,4.4,signZ,signWidth,signWidth*.344,orientation,spec.facadeSecondaryColor);
-        box(this.root,paper('#e5c8a0'),signX+dx*.8,.3,signZ+dz*.8,7.3,.58,2.1,orientation);
-        box(this.root,trim,signX+dx*.58,2.54,signZ+dz*.58,7.15,.19,2.1,orientation);
+        if (library) {
+          windowBatch.flush();
+          libraryFallback.add(libraryWindows);
+          const porch = new Batch(libraryFallback);
+          this.libraryEntrance = campusEntrance(libraryFallback, porch, this.track, this.placement, spec);
+          porch.flush();
+          this.libraryBuilding = new CampusLibraryBuilding({ parent: this.root, site: spec,
+            placement: this.placement, fallback: libraryFallback, fallbackWindows: libraryWindows });
+        } else campusEntrance(this.root, entrances, this.track, this.placement, spec);
+      }
+      if (spec.massingType === 'dorm') {
+        for (const side of [-1, 1]) {
+          const dz = side * (depth * .5 + .43);
+          const y0 = Math.min(6.3, h * .46);
+          for (let level = 0; level < 3; level++) {
+            const y = y0 + level * h * .17;
+            const ux = Math.sin(yaw) * dz;
+            const uz = Math.cos(yaw) * dz;
+            if (!this.placement.clearsRoad({ x: x - ux, z: z + uz, width: w * .65, depth: 1.3, yaw })) continue;
+            entrances.box(paper('#eecdaa'), x - ux, y, z + uz, w * .64, .20, 1.1, yaw);
+            entrances.box(trim, x - ux, y + .48, z + uz + side * .54, w * .64, .12, .11, yaw);
+          }
+        }
       }
     }
     bWindows.flush();
+    entrances.flush();
   }
 
   stadium() {
     const x=2;
-    const z=-47;
-    mesh(this.root,prism(oval(x,z,69,39),.096),paper('#c48767'),0,.08,0);
+    const z=-59;
+    this.placement.reserve({x:-104,z:-86,width:56.5,depth:14.1});
+    this.placement.reserve({ x, z, width: 139, depth: 79 });
+    mesh(this.root,prism(oval(x,z,69,39),.096),paper('#df474a'),0,.08,0);
     for (let lane=0;lane<4;lane++) {
       const ring = new THREE.RingGeometry(.977,1,64);
       ring.rotateX(-Math.PI/2);
       const mark=mesh(this.root,ring,paper('#f7ddab'),x,.186+lane*.004,z);
       mark.scale.set(67.5-lane*2.5,1,37.6-lane*1.63);
     }
-    mesh(this.root,prism(oval(x,z,58,30),.12),paper('#879a63'),0,.083,0);
+    mesh(this.root,prism(oval(x,z,58,30),.12),paper('#72bc49'),0,.083,0);
     const lines=new Batch(this.root);
     const ink=paper('#f1e8c6');
     for(const side of [-1,1]){
@@ -252,7 +308,25 @@ export class PaperCampus {
       lines.box(ink,x+side*31.2,.218,z,.21,.014,18);
     }
     lines.box(ink,x,.218,z,.22,.014,36);
-    for(let tier=0;tier<5;tier++)lines.box(paper(tier%2 ? '#d8bb8b' : '#c2a875'),x+2,.45+tier*.46,z+37+tier*.93,67,.92+tier*.71,1.22);
+    this.placement.reserve({x:2,z:-16,width:77,depth:12});
+    grandstand(this.root,this.stock);
+    for (const side of [-1, 1]) {
+      const lineX = x + side * 42.8;
+      lines.box(ink, lineX, 3.15, z, .15, .15, 13.15);
+      for (const post of [-1, 1]) {
+        lines.box(ink, lineX, 1.66, z + post * 6.5, .17, 3.14, .17);
+        lines.box(ink, lineX + side * 2.14, .36, z + post * 6.5, .15, .15, .20);
+      }
+      const net = paper('#d7d9b7');
+      for (let strand = 0; strand < 12; strand++) {
+        const cross = z - 6.19 + strand * 1.12;
+        lines.box(net, lineX + side * 1.15, 1.57, cross, .052, 3.58, .051, 0, 0, side * .61);
+      }
+      for (let wire = 0; wire < 4; wire++) {
+        const top = 0.43 + wire * .74;
+        lines.box(net, lineX + side * (2.1 - wire * .60), top, z, .053, .053, 12.92);
+      }
+    }
     lines.flush();
     const center=mesh(this.root,new THREE.RingGeometry(5.7,5.95,28),ink,x,.224,z);
     center.rotation.x=-Math.PI/2;
@@ -269,17 +343,9 @@ export class PaperCampus {
       group.position.set(p.x, 0, p.z);
       group.rotation.y=-p.yaw;
       this.root.add(group);
-      const span=width+1.2;
-      const beamHeight=start ? 7.7 : 5.5;
-      for(const side of [-1,1]){
-        box(group,paper('#b89a69'),side*span,.38,0,1.81,.76,2.0);
-        box(group,paper(tone),side*span,beamHeight*.47,0,start?1.18:.47,beamHeight*.94,.89);
-        box(group,paper(matte),side*span,beamHeight*.93,0,start?1.6:.61,.35,1.0);
-      }
-      box(group,paper(tone),0,beamHeight,0,span*2+1.35,.59,1.75);
-      box(group,paper('#f8e4b5'),0,beamHeight+.65,0,span*2+1.75,.5,2.23);
+      const beamHeight=gateway(group,this.stock,width+1.37,start);
       paperSign(group,start?'屏峰校区 · 南门':'检查点 '+index,start?'PINGFENG SOUTH GATE':'CHECKPOINT '+index,
-        0,beamHeight-0.72,1.08,start?11.3:5.55,start?2.85:1.83,0,tone);
+        0,beamHeight,.86,start?8.6:4.7,start?1.54:1.19,0,tone);
     }
     const queue=new Batch(this.root);
     for (let i = 0; i < 4; i++) {

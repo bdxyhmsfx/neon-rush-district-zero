@@ -71,6 +71,34 @@ export class Batch {
   }
 }
 
+export class ModelBatch {
+  constructor(batch, { x, y = 0, z, yaw = 0 }) {
+    this.batch = batch;
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.yaw = yaw;
+    this.cos = Math.cos(yaw);
+    this.sin = Math.sin(yaw);
+  }
+
+  point(x, y, z) {
+    return [this.x + this.cos * x - this.sin * z, this.y + y, this.z + this.sin * x + this.cos * z];
+  }
+
+  add(geometry, material, x, y, z, width, height, depth, yaw = 0, pitch = 0, roll = 0) {
+    this.batch.add(geometry, material, ...this.point(x, y, z), width, height, depth, this.yaw + yaw, pitch, roll);
+  }
+
+  box(material, x, y, z, width, height, depth, yaw = 0, pitch = 0, roll = 0) {
+    this.add(BOX, material, x, y, z, width, height, depth, yaw, pitch, roll);
+  }
+
+  panel(material, x, y, z, width, height, yaw = 0, pitch = 0) {
+    this.add(PLANE, material, x, y, z, width, height, 1, yaw, pitch);
+  }
+}
+
 export function asphalt() {
   const random = seededRandom(54862);
   const texture = canvasTexture(256, 512, (ctx, w, h) => {
@@ -81,11 +109,19 @@ export function asphalt() {
       ctx.fillStyle = dark ? 'rgba(18,24,37,.12)' : 'rgba(230,244,254,.1)';
       ctx.fillRect(random() * w, random() * h, 0.5 + random() * 2.4, 0.5 + random() * 2.8);
     }
-    for (let y = 15; y < h; y += 112) {
-      ctx.fillStyle = '#666f7d';
-      ctx.fillRect(0, y, w, 1.5);
-      ctx.fillStyle = '#929dac';
-      ctx.fillRect(0, y + 1.5, w, 0.8);
+    for (let y = 19; y < h; y += 112) {
+      ctx.fillStyle = '#56616d66';
+      ctx.fillRect(0, y, w, 1.9);
+      ctx.fillStyle = '#9da8b958';
+      ctx.fillRect(0, y + 1.7, w, 0.7);
+    }
+    for (let repair = 0; repair < 8; repair++) {
+      const x = 17 + random() * (w - 77);
+      const y = 16 + random() * (h - 108);
+      ctx.fillStyle = repair % 3 === 0 ? '#45526520' : '#a2aabe15';
+      ctx.beginPath();
+      ctx.roundRect(x, y, 24 + random() * 34, 19 + random() * 62, 4);
+      ctx.fill();
     }
     for (let i = 0; i < 34; i++) {
       ctx.fillStyle = 'rgba(38,49,62,.2)';

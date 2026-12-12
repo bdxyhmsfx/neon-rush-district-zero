@@ -31,6 +31,9 @@ test('every course has three rows of five pass-through boxes on the road', () =>
     for (const box of boxes) {
       assert.ok(track.project(box.x, box.z).onRoad, id + ' box ' + box.id + ' is off road');
       assert.ok(box.radius >= 1.4);
+      assert.ok(Math.abs(box.offset) + 1.075 * box.scale < track.halfWidth(box.s));
+      const next = boxes[boxes.indexOf(box)+1];
+      if (next && next.row === box.row) assert.ok(next.offset - box.offset > 2.15 * box.scale);
     }
   }
 });
@@ -90,4 +93,23 @@ test('slow item never targets the user or a finished kart', () => {
   kart.item = 'slow';
   assert.equal(race.useItem(kart), 'slow');
   assert.ok(race.karts.every((other) => other === kart || other.slow === 0));
+});
+
+test('a quick use cannot collect a neighbouring box during the same pass', () => {
+  const { race } = racing(new Track(COURSES.pingfeng), () => 0);
+  const k = race.player;
+  const [left, right] = race.itemBoxes.slice(5);
+  standOn(k, right);
+  k.loc = race.track.project(k.x, k.z);
+  race.updateItemBoxes(STEP);
+  assert.ok(right.cooldown > 0 && left.cooldown === 0);
+  race.useItem(k);
+  standOn(k, left);
+  race.updateItemBoxes(STEP);
+  assert.equal(k.item, null);
+  assert.equal(left.cooldown, 0);
+  standOn(k, race.itemBoxes[10]);
+  k.loc = race.track.project(k.x, k.z);
+  race.updateItemBoxes(STEP);
+  assert.equal(k.item, 'boost');
 });

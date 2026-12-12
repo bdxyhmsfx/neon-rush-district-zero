@@ -32,7 +32,7 @@ async function advance(browser, frames, driver = false) {
 }
 
 async function completeRace(browser) {
-  await browser.eval('__raceTest.advance(13500,true,false);');
+  await browser.eval('__raceTest.advance(18000,true,false);');
   const result = await advance(browser, 0);
   assert.equal(result.state, 'results');
   assert.ok(result.players.every((index) => result.karts[index].laps === 3 && result.karts[index].finish !== null));
@@ -88,6 +88,21 @@ test('one offline menu switches and finishes every course, with per-map records 
       const duo = await completeRace(browser);
       assert.equal(duo.record.time, records.pingfeng);
       await click(browser, '#results [data-action="menu"]');
+      for (const map of ['wallwatch', 'neon']) {
+        await click(browser, '[data-action="map-' + map + '"]');
+        await click(browser, '#home [data-action="start"]');
+        const grid = await advance(browser, 200);
+        assert.equal(grid.views, 2);
+        await browser.key('w', 'KeyW', true, 87);
+        await browser.key('ArrowUp', 'ArrowUp', true, 38);
+        const driving = await advance(browser, 45);
+        await browser.key('w', 'KeyW', false, 87);
+        await browser.key('ArrowUp', 'ArrowUp', false, 38);
+        assert.ok(driving.karts[0].speed > 4 && driving.karts[1].speed > 4);
+        const result = await completeRace(browser);
+        assert.equal(result.record.time, records[map]);
+        await click(browser, '#results [data-action="menu"]');
+      }
       await click(browser, '#home [data-action="mode-solo"]');
       for (const map of ['neon', 'wallwatch', 'pingfeng']) {
         await click(browser, '[data-action="map-' + map + '"]');
@@ -112,20 +127,23 @@ test('one offline menu switches and finishes every course, with per-map records 
   });
 
 test('Pingfeng overview stays visually stable, redraws on resize and starts the race',
-  { skip: !executable, timeout: 45000 }, async () => {
+  { skip: !executable, timeout: 100000 }, async () => {
     const browser = await launch(executable, 1280, 720);
     try {
       const url = pathToFileURL(testPage);
       url.searchParams.set('map', 'pingfeng');
       await browser.call('Page.navigate', { url: url.href });
       await waitFor(() => browser.eval('window.__raceTest?.inspect().rendered > 0'));
+      assert.equal((await browser.eval('__raceTest.campusAsset()')).state, 'ready');
+      assert.equal((await browser.eval('__raceTest.campusLandscape()')).state, 'ready');
+      await browser.eval('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))');
       const before = await browser.eval(inspect);
       assert.equal(before.map, 'pingfeng');
       const frame = () => browser.call('Page.captureScreenshot', {
         format: 'png', clip: { x: 660, y: 310, width: 590, height: 380, scale: 1 },
       });
       const first = await frame();
-      await delay(500);
+      await delay(process.env.NEON_LONG_ART_CHECK === '1' ? 60000 : 500);
       const last = await frame();
       assert.equal(last.data === first.data, true, 'the campus preview changed while idle');
       assert.equal((await browser.eval(inspect)).rendered, before.rendered);

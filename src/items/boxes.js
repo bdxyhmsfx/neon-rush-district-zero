@@ -19,7 +19,9 @@ export function createItemBoxes(track) {
     const count = Math.max(1, row.count ?? DEFAULT_BOX_COUNT);
     const halfWidth = track.halfWidth(s);
     // 默认横排铺满路面中央；窄路段自动收窄，避免箱子落到路肩。
-    const spread = row.spread ?? Math.min(2.4, halfWidth * 0.45);
+    // 留出整只箱子旋转时的对角线半径，包括底部纸带。
+    const spread = Math.min(row.spread ?? 2.4, (halfWidth - .18) * 2 / count);
+    const scale = Math.min(1, spread / 2.24);
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * spread;
       const pose = track.pose(s, offset);
@@ -27,7 +29,7 @@ export function createItemBoxes(track) {
         id: 'box-' + rowIndex + '-' + i,
         row: rowIndex,
         s,
-        offset,
+        offset, scale,
         x: pose.x,
         z: pose.z,
         radius: 1.55,

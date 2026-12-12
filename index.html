@@ -175,7 +175,7 @@
           <div><dt>复位</dt><dd>玩家一 <kbd>R</kbd> · 玩家二 <kbd>/</kbd></dd></div>
           <div><dt>暂停 · 静音</dt><dd><kbd>Esc</kbd> / <kbd>M</kbd></dd></div>
         </dl>
-        <p class="help-tip">在弯道中保持车速并按住漂移键和方向键。蓄能达到一级后松开漂移键，即可释放脉冲加速。所有键位都可以在「游戏设置 → 键位设置」里重新绑定。</p>
+        <p class="help-tip">在弯道中保持车速并按住漂移键和方向键。蓄能达到一级后松开漂移键，即可释放脉冲加速。穿过问号箱可获得一次加速或干扰。按道具键使用后可再次拾取。所有键位都可以在「游戏设置 → 键位设置」里重新绑定。</p>
       </dialog>
 
       <dialog id="settings-dialog" class="overlay-card info-dialog" aria-labelledby="settings-title">
@@ -194,6 +194,7 @@
         <button class="button outlined reset-keys" type="button" data-action="reset-keys">恢复默认键位</button>
       </dialog>
 
+      <p id="campus-asset-warning" role="status" hidden>郁文楼模型加载失败，已显示原建筑。</p>
       <section class="modal-shade" id="error-screen" hidden>
         <div class="overlay-card"><h2>游戏画面启动失败</h2>
           <p id="error-message">请在 Chrome 或 Edge 中重试，并确认 WebGL 2 可用。</p>

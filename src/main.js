@@ -9,7 +9,7 @@ import { COURSES, Track } from './track/Track.js';
 import { Graphics } from './render/Graphics.js';
 import { Audio } from './audio/Audio.js';
 import { UI } from './ui/UI.js';
-import { boostLevel } from './vehicles/physics.js';
+import { boostLevel, resetMotion } from './vehicles/physics.js';
 import { AIController, DEMO_PROFILE } from './vehicles/AIController.js';
 
 class Game {
@@ -25,7 +25,16 @@ class Game {
     this.audio = new Audio(this.settings);
     this.ui = new UI(this.race.track, (action) => this.action(action), (key) => this.applySetting(key),
       this.settings, { keymap: this.keymap, onBind: (player, action) => this.beginBind(player, action) });
-    this.graphics = new Graphics(this.canvas, this.race, this.settings);
+    const assetWarning = document.getElementById('campus-asset-warning');
+    this.graphics = new Graphics(this.canvas, this.race, this.settings, (state, kind) => {
+      if (kind === 'landscape') this.canvas.dataset.campusLandscape = state;
+      else if (kind === 'library') this.canvas.dataset.campusLibrary = state;
+      else {
+        this.canvas.dataset.campusAsset = state;
+        assetWarning.hidden = state !== 'error';
+      }
+      this.dirty = true;
+    });
     this.input = new Input({
       keymap: this.keymap,
       driving: () => [STATE.COUNTDOWN, STATE.RACING].includes(this.race.state),
@@ -303,6 +312,120 @@ try {
     window.__raceTest = {
       freeze() { game.manual = true; },
       live() { game.manual = false; },
+      artView({ map, mode = MODE.SOLO, quality = 'medium', s = null, second = null,
+        aim = null, eye = null, lens = null, lane = null, rollingSpeed = null }) {
+        game.manual = true;
+        const loadStart = performance.now();
+        if (game.race.state !== STATE.MENU) game.race.menu();
+        const mapChanged = game.race.track.course.id !== map;
+        game.setCourse(map);
+        game.setMode(mode);
+        game.settings.quality = quality;
+        game.applySetting('quality');
+        const { race, graphics } = game;
+        if (s !== null) {
+          race.start(mode);
+          race.step(3);
+          game.ui.messages = [null, null];
+          for (const [index, kart] of race.karts.entries()) {
+            const station = index === 1 && second !== null ? second : s + (index > 0 ? 5 * index : 0);
+            const pose = race.track.pose(station, index === 0 && lane !== null ? lane : kart.driver.lane);
+            resetMotion(kart, pose);
+            kart.speed = kart.forward = rollingSpeed ?? 21;
+            if (rollingSpeed !== null) {
+              kart.vx = pose.fx * kart.speed;
+              kart.vz = pose.fz * kart.speed;
+            }
+            kart.resetFlash = 0;
+            kart.loc = race.track.project(kart.x, kart.z, pose.index);
+          }
+        }
+        for (const rig of graphics.rigs) {
+          rig.initialized = false;
+          rig.shake = 0;
+        }
+        graphics.environmentTime = 2.5;
+        game.paint(0, 1);
+        if (aim && !graphics.duo && !graphics.post) {
+          const { camera, target } = graphics.rigs[0];
+          if (eye) camera.position.fromArray(eye);
+          if (lens) {
+            camera.fov = lens;
+            camera.updateProjectionMatrix();
+          }
+          target.fromArray(aim);
+          camera.lookAt(target);
+          graphics.skyDome.position.copy(camera.position);
+          graphics.renderer.render(graphics.scene, camera);
+        }
+        return {
+          map, mode, quality, s, second, viewport: [innerWidth, innerHeight],
+          placed: graphics.placement.placed.length,
+          geometryCount: graphics.renderer.info.memory.geometries,
+          textureCount: graphics.renderer.info.memory.textures,
+          zone: race.track.district(race.player.loc.s).key,
+          cameras: graphics.rigs.slice(0, graphics.duo ? 2 : 1).map(({ camera, target }) => ({
+            xyz: camera.position.toArray(), target: target.toArray(),
+            fov: camera.fov, near: camera.near, far: camera.far,
+          })),
+          loadMs: mapChanged ? performance.now() - loadStart : null,
+        };
+      },
+      async campusAsset() {
+        const building = game.graphics.campus?.teachingBuilding;
+        await building?.ready;
+        return building?.info ?? null;
+      },
+      async campusLandscape() {
+        const pilot = game.graphics.campus?.pilot;
+        await pilot?.ready;
+        return pilot?.info ?? null;
+      },
+      async campusLibrary() {
+        const building = game.graphics.campus?.libraryBuilding;
+        await building?.ready;
+        if (!building) return null;
+        return { ...building.info, modelVisible: Boolean(building.model?.parent),
+          fallbackVisible: building.fallback.visible };
+      },
+      campusFollow() {
+        const { graphics } = game;
+        return graphics.rigs.slice(0, graphics.duo ? 2 : 1).map(({ camera, target }) => ({
+          xyz: camera.position.toArray(), target: target.toArray(), fov: camera.fov,
+          clearance: graphics.campus?.libraryBuilding.cameraClearance(camera.position.toArray()) ?? null,
+        }));
+      },
+      async artBenchmark(frames = 48) {
+        const { renderer } = game.graphics;
+        const { info } = renderer;
+        const gl = renderer.getContext();
+        const extension = gl.getExtension('WEBGL_debug_renderer_info');
+        const frameTimes = [];
+        const renderTimes = [];
+        const automatic = info.autoReset;
+        info.autoReset = false;
+        let previous;
+        try {
+          for (let i = -8; i < frames; i++) {
+            const stamp = await new Promise((resolve) => requestAnimationFrame(resolve));
+            const start = performance.now();
+            info.reset();
+            game.paint(0, 1);
+            gl.finish();
+            if (i >= 0) {
+              frameTimes.push(stamp - previous);
+              renderTimes.push(performance.now() - start);
+            }
+            previous = stamp;
+          }
+          return {
+            renderer: gl.getParameter(extension ? extension.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+            frameTimes, renderTimes, ...info.render, ...info.memory,
+          };
+        } finally {
+          info.autoReset = automatic;
+        }
+      },
       advance(frames, useBot = false, paint = true) {
         game.manual = true;
         for (let i = 0; i < frames; i++) {
@@ -328,11 +451,12 @@ try {
           length: race.track.length, quality: game.settings.quality, bloom: graphics.post,
           drawCalls: graphics.renderer.info.render.calls,
           buffer: [graphics.canvas.width, graphics.canvas.height], record: game.record,
+          boxes: race.itemBoxes.map(({ s, cooldown }, i) => ({ s, cooldown, visible: graphics.itemBoxes.meshes[i].visible })),
           players: race.players.map((kart) => kart.index),
           karts: race.karts.map((kart) => ({
             id: kart.driver.id, human: kart.human, x: kart.x, z: kart.z, forward: kart.forward,
             speed: kart.speed, slip: kart.slip, steering: kart.steering, drift: kart.drift,
-            boost: kart.boost, s: kart.loc.s, district: race.track.district(kart.loc.s).key,
+            item: kart.item, slow: kart.slow, boost: kart.boost, s: kart.loc.s, district: race.track.district(kart.loc.s).key,
             safe: kart.progress.safe, next: kart.progress.next, laps: kart.progress.laps,
             finish: kart.progress.finished, stats: kart.stats,
           })),

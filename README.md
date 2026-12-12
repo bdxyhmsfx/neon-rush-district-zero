@@ -8,11 +8,15 @@
 | 零号街区 | 0.83 公里 | 霓虹商业街、数据流隧道和都市高架 |
 | 屏峰环线 | 1.46 公里 | 校园南门、图书馆、体育馆、运动场和宿舍区 |
 
-![屏峰环线主菜单](docs/screenshots/three-maps-pingfeng.png)
+## 三图道具版
+
+每条赛道设置三排问号箱，每排五个。穿过箱子可获得脉冲加速或干扰脉冲。单人和双人均支持道具，电脑对手也会拾取和使用。P1 默认按 E，P2 默认按小键盘 2，没有数字键盘时可在游戏设置中改键。
+
+[道具开发记录](docs/ITEM_ISSUE.md)
 
 ## 开始游戏
 
-下载完整项目包后，在 Windows 上用 Chrome 或 Edge 打开 `dist/play.html` 即可离线试玩。克隆源码后，运行 `npm install` 和 `npm run build` 生成这个文件。浏览器需要支持 WebGL 2。
+从 GitHub 打开 [docs/play.html](docs/play.html)，选择 Download raw file 下载单文件。在 Windows 上用支持 WebGL 2 的浏览器打开 `docs/play.html` 即可离线试玩。运行 `npm install` 和 `npm run build` 可从源码重新生成 `dist/play.html`。
 
 开发时使用 Node.js 20.19 以上的 20.x 版本，或 22.12 及更新版本。
 
@@ -85,6 +89,8 @@ npm run preview
 | `index.html` | 主菜单、比赛 HUD、设置和结算的结构 |
 | `src/main.js`、`src/core/` | 游戏循环、输入、状态协调及本地保存 |
 | `src/track/`、`src/race/` | 赛道采样、计圈、排名、碰撞和比赛流程 |
+| `src/items/` | 道具定义、拾取范围、问号箱和重生计时 |
+| `art_pipeline/` | 屏峰校园 GLB、资产清单与生成脚本，构建时直接内嵌，无需安装 Blender |
 | `src/vehicles/` | 车辆运动、漂移奖励和规则驱动对手 |
 | `src/render/` | Three.js 城市、赛道、赛车、摄像机、粒子和后期 |
 | `src/ui/`、`src/styles/` | 小地图、界面状态及赛博朋克界面样式 |
@@ -110,4 +116,4 @@ npm run test:browser
 
 ## 原创性
 
-世界观、赛道控制点、车辆和城市场景、界面、程序化纹理及音效均为本项目设计。参考作品提供了第三人称卡丁车竞速和立体场景层次的创意参考。Three.js 按附带的 MIT 许可分发。 [Kâğıt Kart](https://github.com/BurakErdemci/kagit-kart)
+纸艺巨城的主题及视觉元素参考《进击的巨人》。三条赛道采用 Three.js 实时渲染。参考作品提供了第三人称卡丁车竞速和立体场景层次的创意参考。Three.js 按附带的 MIT 许可分发。 [Kâğıt Kart](https://github.com/BurakErdemci/kagit-kart)

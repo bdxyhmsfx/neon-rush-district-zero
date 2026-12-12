@@ -1,24 +1,22 @@
 import * as THREE from 'three';
 import { HALF_WIDTH } from '../config.js';
-import { seededRandom } from '../core/math.js';
-import { asphalt, Batch, glow, metal, PLANE, ribbon, softTexture } from './kit.js';
+import { NightRoad } from './NightRoad.js';
+import { Batch, glow, metal, ribbon } from './kit.js';
+import { NEON_APRON } from './RoadsidePlacement.js';
 
 export function buildRoad(track, world) {
-  const road = new THREE.MeshStandardMaterial({
-    color: '#828da4', map: asphalt(), roughness: 0.37, metalness: 0.27, side: THREE.DoubleSide,
-  });
+  const mirror = new NightRoad();
+  const road = mirror.material;
   const deck = metal('#273247', 0.74, 0.23);
   deck.side = THREE.DoubleSide;
   const apron = metal('#1d2639', 0.83, 0.18);
   apron.side = THREE.DoubleSide;
-  const lane = glow('#889db0', 0.7);
+  const lane = glow('#d4dcff', 0.94);
   const edge = metal('#728398', 0.5, 0.24);
   const foot = metal('#253043', 0.72);
   const white = glow('#bedbf0', 1.1);
   const caution = glow('#ffb34d', 1.15);
-  const reflection = softTexture(true);
-  const random = seededRandom(1715);
-
+  const drain = metal('#243140', 0.68, 0.25);
   world.add(ribbon(track, 0, track.length, -HALF_WIDTH, HALF_WIDTH, 0, 0, road));
   for (const side of [-1, 1]) {
     const offset = side * HALF_WIDTH;
@@ -30,25 +28,21 @@ export function buildRoad(track, world) {
     const section = new THREE.Group();
     const batch = new Batch(section);
     world.add(section);
-    const light = glow(zone.color, 1.75);
-    const wet = new THREE.MeshBasicMaterial({
-      color: zone.color, map: reflection, transparent: true, opacity: 0.26,
-      depthWrite: false, blending: THREE.AdditiveBlending,
-    });
+    const light = glow(zone.key === 'port' ? '#ffad38' : '#29faff', 3.5);
     const sky = zone.key === 'sky';
     if (!sky) {
-      section.add(ribbon(track, zone.start, zone.end, -12.5, 12.5, -0.19, -0.19, apron));
+      section.add(ribbon(track, zone.start, zone.end, -NEON_APRON, NEON_APRON, -0.19, -0.19, apron));
     }
     for (let s = zone.start + 1; s < zone.end; s += 2.25) {
       const center = track.pose(s);
       if (Math.floor(s / 2.25) % 4 === 0) {
-        batch.box(lane, center.x, 0.011, center.z, 0.105, 0.014, 1.9, center.yaw);
+        batch.box(lane, center.x, 0.011, center.z, 0.14, 0.014, 2.46, center.yaw);
       }
       const isSharp = Math.abs(track.curvature(s)) > 0.036;
       for (const side of [-1, 1]) {
         const trim = track.pose(s, side * (HALF_WIDTH - 0.13));
         batch.box(s % 4.5 < 2.25 && (isSharp || zone.key === 'port') ? caution : light,
-          trim.x, 0.035, trim.z, 0.12, 0.038, 1.7, trim.yaw);
+          trim.x, 0.035, trim.z, 0.175, 0.038, 1.9, trim.yaw);
         const slab = track.pose(s, side * (HALF_WIDTH + 0.38));
         batch.box(foot, slab.x, 0.055, slab.z, 0.63, 0.14, 2.19, slab.yaw);
         if (isSharp) {
@@ -61,10 +55,13 @@ export function buildRoad(track, world) {
           batch.box(foot, post.x, 0.44, post.z, 0.2, 0.14, 2.26, post.yaw);
           batch.box(light, post.x, 0.87, post.z, 0.12, 0.055, 2.2, post.yaw);
         }
-        if (random() < 0.5) {
-          const sheen = track.pose(s + random(), side * (2.8 + random() * 2.2));
-          batch.add(PLANE, wet, sheen.x, 0.022, sheen.z, 0.6 + random() * 2, 2.5 + random() * 7, 1,
-            sheen.yaw, -Math.PI / 2);
+        if (Math.floor((s - zone.start) / 2.25) % 7 === 2 && (zone.key === 'market' || zone.key === 'port')) {
+          const drainPose = track.pose(s, side * 6.46);
+          batch.box(drain, drainPose.x, .009, drainPose.z, .43, .018, .97, drainPose.yaw);
+          for (let groove = 0; groove < 5; groove++) {
+            const notch = track.pose(s + (groove - 2) * .142, side * 6.46);
+            batch.box(edge, notch.x, .022, notch.z, .35, .012, .028, notch.yaw);
+          }
         }
       }
       if (sky && Math.floor(s / 2.25) % 6 === 0) {
@@ -93,4 +90,5 @@ export function buildRoad(track, world) {
     grid.box(gridLight, spot.x - spot.fx * 2, 0.034, spot.z - spot.fz * 2, 2.92, 0.036, 0.08, spot.yaw);
   }
   grid.flush();
+  return mirror;
 }

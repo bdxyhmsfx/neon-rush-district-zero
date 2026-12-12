@@ -21,6 +21,21 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid #fff; outline-offset: 4px;
 }
 #game, #view { position: absolute; inset: 0; width: 100%; height: 100%; }
+#campus-asset-warning {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 9px 13px;
+  color: #fff1d8;
+  background: #172330;
+  border: 1px solid #ba8f63;
+  font-size: .85rem;
+  pointer-events: none;
+}
 #view:focus { outline: none; }
 #view { display: block; }
 button b { font-weight: 500; }

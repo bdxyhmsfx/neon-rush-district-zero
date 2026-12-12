@@ -40,7 +40,7 @@ const MARKERS = [
   ['law', '法学楼', 'Law Building', -211, -44, 39, 29, 4, 'school', -0.12],
   ['yuwen', '郁文楼', 'Yuwen Hall', -282, -2, 20, 35, 4, 'school', 0],
   ['library', '屏峰图书馆', 'Pingfeng Library', -175, -53, 49, 35, 6, 'library', 0.1],
-  ['gym', '屏峰体育馆', 'Pingfeng Gymnasium', -103, -68, 56, 42, 3, 'gym', 0],
+  ['gym', '屏峰体育馆', 'Pingfeng Gymnasium', 16, -148, 56, 42, 3, 'gym', 0.28],
   ['west-a', '家和西苑', 'Jiahe West', 97, -66, 29, 23, 5, 'dorm', -0.05],
   ['west-b', '西苑宿舍', 'West Residence', 120, -24, 32, 22, 5, 'dorm', 0],
   ['hall', '家和堂', 'Jiahe Dining Hall', 220, -75, 36, 25, 3, 'hall', 0.11],

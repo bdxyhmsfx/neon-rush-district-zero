@@ -1,4 +1,4 @@
-import { DRIVE, DRIVERS } from '../config.js';
+import { DRIVE, DRIVERS, LAPS } from '../config.js';
 import { Track } from '../track/Track.js';
 import { AIController } from '../vehicles/AIController.js';
 import { COAST, drive, resetMotion, settleDrift } from '../vehicles/physics.js';
@@ -51,6 +51,7 @@ export class Race {
       resetMotion(kart, pose);
       kart.resetFlash = 0;
       kart.item = null;
+      kart.pickupRow = null;
       kart.itemAge = 0;
       kart.slow = 0;
       kart.slowFactor = 1;
@@ -184,7 +185,11 @@ export class Race {
       this.finishWait += dt;
       const all = this.karts.every((kart) => kart.progress.finished !== null);
       const wait = (this.mode === MODE.DUO ? 8 : 20) * Math.max(1, this.track.length / 900);
-      if ((this.finishWait > 2.5 && all) || this.finishWait >= wait) this.results();
+      // 道具干扰可能让末车在终点前几米被结算截断。仅双人模式末段给予有限补时。
+      const finalStraight = this.mode === MODE.DUO && this.finishWait >= wait && this.karts.some(kart =>
+        !kart.human && kart.progress.laps === LAPS - 1 && kart.progress.next === 0);
+      const deadline = wait + (finalStraight ? 8 : 0);
+      if ((this.finishWait > 2.5 && all) || this.finishWait >= deadline) this.results();
     }
   }
 
@@ -208,15 +213,31 @@ export class Race {
   updateItemBoxes(dt) {
     tickItemBoxes(this.itemBoxes, dt);
     for (const kart of this.karts) {
-      if (kart.item || kart.progress.finished !== null) continue;
+      if (kart.progress.finished !== null) continue;
+      // 同排箱子的拾取范围会重叠。离开这排之后才允许下一次拾取。
+      if (kart.pickupRow !== null) {
+        if (this.itemBoxes.some(box => box.row === kart.pickupRow
+          && Math.abs(this.track.signedDistance(kart.loc.s, box.s)) < box.radius + 1)) continue;
+        kart.pickupRow = null;
+      }
+      if (kart.item) continue;
+      let closest = null;
+      let distance = Infinity;
       for (const box of this.itemBoxes) {
         if (box.cooldown > 0) continue;
-        if (Math.hypot(kart.x - box.x, kart.z - box.z) > box.radius + 0.55) continue;
+        const gap = Math.hypot(kart.x - box.x, kart.z - box.z);
+        if (gap < distance && gap <= box.radius * box.scale + 0.55) {
+          closest = box;
+          distance = gap;
+        }
+      }
+      if (closest) {
+        const box = closest;
+        kart.pickupRow = box.row;
         kart.item = randomItemId(this.random);
         kart.itemAge = 0;
         box.cooldown = BOX_RESPAWN;
         this.emit('itemPickup', { kart, item: kart.item, box, slot: this.players.indexOf(kart) });
-        break;
       }
     }
   }

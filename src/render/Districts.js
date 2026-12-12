@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TAU, seededRandom } from '../core/math.js';
 import { Batch, COLUMN, PLANE, box, canvasTexture, glow, mesh, metal, ribbon, sign, softTexture } from './kit.js';
+import { buildDistrictDetails } from './NeonDistrictDetails.js';
 
 function groupAt(parent, pose) {
   const group = new THREE.Group();
@@ -11,10 +12,11 @@ function groupAt(parent, pose) {
 }
 
 export class Districts {
-  constructor(parent, track, obstacles, animations) {
+  constructor(parent, track, obstacles, animations, placement) {
     this.track = track;
     this.parent = parent;
     this.animations = animations;
+    this.placement = placement;
     this.steel = metal('#455671', 0.5, 0.68);
     this.frame = metal('#2b374d', 0.52, 0.64);
     this.shell = metal('#1f2a3d', 0.61, 0.44);
@@ -24,12 +26,12 @@ export class Districts {
     this.violet = glow('#9373ff', 1.85);
     this.random = seededRandom(4996);
     this.garage(obstacles);
-    this.market();
     this.tunnel();
     this.port();
     this.reactor();
     this.viaduct();
     this.sprint();
+    this.details = buildDistrictDetails(this);
   }
 
   zone(key) {
@@ -104,27 +106,11 @@ export class Districts {
     }
   }
 
-  market() {
-    const zone = this.zone('market');
-    this.gantry(zone.start + 24, 'NOVA AVENUE', 'AFTER HOURS MARKET', '#fd59b2', 20.7, 7.15);
-    this.gantry(zone.end - 20, 'VOID NETWORK', 'TRANSIT LINK TO DATA FLOW', '#8d8dff', 20, 7.2);
-    const batch = new Batch(this.parent);
-    for (let s = zone.start + 8; s < zone.end - 3; s += 10.7) {
-      for (const side of [-1, 1]) {
-        const p = this.track.pose(s, side * 9.6);
-        const bar = this.track.pose(s, side * 8.9);
-        batch.box(this.steel, p.x, 2, p.z, 0.19, 4.07, 0.22, p.yaw);
-        batch.box(this.frame, bar.x, 4.01, bar.z, 1.5, 0.12, 0.29, bar.yaw);
-        batch.box(side > 0 ? this.pink : this.cyan, bar.x, 3.94, bar.z, 1.36, 0.08, 0.18, bar.yaw);
-      }
-    }
-    batch.flush();
-  }
-
   tunnel() {
     const zone = this.zone('tunnel');
     const { start, end } = zone;
     const walls = metal('#28354f', 0.49, 0.65);
+    const plates = metal('#445873', .61, .48);
     walls.side = THREE.DoubleSide;
     this.parent.add(ribbon(this.track, start + 2, end - 3, -8.8, 8.8, 6.85, 6.85, walls));
     this.gantry(start + 1.6, 'DATA FLOW', 'S-BENDS  /  ADJUST SPEED', '#849eff', 17.6, 6.45);
@@ -136,16 +122,27 @@ export class Districts {
         batch.box(this.violet, p.x, 4.77, p.z, 0.105, 0.12, 3.31, p.yaw);
         batch.box(this.cyan, p.x, 1.89, p.z, 0.113, 0.085, 2.56, p.yaw);
         batch.box(this.shell, p.x, 3.28, p.z, 0.19, 1.16, 3.57, p.yaw);
+        if (Math.round((s - start) / 3.7) % 3 === 0) {
+          batch.box(plates, p.x, 3.22, p.z, .26, .78, 2.86, p.yaw);
+          for (let vent = 0; vent < 4; vent++) {
+            const opening = this.track.pose(s + (vent - 1.5) * .47, side * 8.51);
+            batch.box(this.frame, opening.x, 3.2, opening.z, .11, .49, .29, opening.yaw);
+          }
+        }
       }
     }
     for (let s = start + 4; s < end - 3; s += 7.3) {
       const p = this.track.pose(s);
       batch.box(this.steel, p.x, 6.46, p.z, 17.63, 0.35, 0.62, p.yaw);
-      batch.box(this.cyan, p.x, 6.22, p.z, 13.4, 0.096, 0.15, p.yaw);
+      batch.box(this.cyan, p.x, 6.22, p.z, 10.4, 0.096, 0.15, p.yaw);
       for (const side of [-1, 1]) {
         const wall = this.track.pose(s, side * 8.51);
         batch.box(this.steel, wall.x, 3.22, wall.z, 0.54, 6.45, 0.56, wall.yaw);
         batch.box(this.violet, wall.x, 3.68, wall.z, 0.61, 3.5, 0.12, wall.yaw);
+        const conduit = this.track.pose(s + 3.5, side * 4.4);
+        batch.add(COLUMN, plates, conduit.x, 6.40, conduit.z, .43, 7.6, .43, conduit.yaw, Math.PI / 2);
+        const stripe = this.track.pose(s, side * 7.85);
+        batch.box(this.amber, stripe.x, .58, stripe.z, .17, .22, .71, stripe.yaw);
       }
     }
     batch.flush();
@@ -180,10 +177,15 @@ export class Districts {
     const batch = new Batch(this.parent);
     for (let s = zone.start + 24; s < zone.end - 13; s += 8.2) {
       for (const side of [-1, 1]) {
-        const p = this.track.pose(s, side * 11.75);
+        const p = this.placement.alongside(s, side * 15.1, 4.25, 7.5);
+        if (!p) continue;
         const stack = 1 + Math.floor(this.random() * 3);
         for (let level = 0; level < stack; level++) {
           batch.box(textures[(level + stack) % 3], p.x, 1.16 + level * 2.4, p.z, 4.0, 2.36, 7.2, p.yaw);
+          for (const end of [-1, 1]) {
+            batch.box(this.steel, p.x + p.fx * 3.37 * end, 1.16 + level * 2.4,
+              p.z + p.fz * 3.37 * end, 4.12, .19, .28, p.yaw);
+          }
         }
         const marker = this.track.pose(s + 1.76, side * 8.71);
         batch.box(this.frame, marker.x, 0.71, marker.z, 0.33, 1.42, 0.36, marker.yaw);
@@ -191,7 +193,8 @@ export class Districts {
       }
     }
     for (const [delta, side] of [[36, -1], [65, 1], [94, -1]]) {
-      const p = this.track.pose(zone.start + delta, side * 20.7);
+      const p = this.placement.alongside(zone.start + delta, side * 22.6, 15.0, 8.4);
+      if (!p) continue;
       const crane = groupAt(this.parent, p);
       box(crane, this.frame, 0, 4.7, 0, 1.35, 10, 1.38);
       const arm = new THREE.Group();
@@ -204,7 +207,8 @@ export class Districts {
       this.animations.push((t) => { arm.rotation.y = Math.sin(t * 0.29 + delta) * 0.39; });
     }
     for (const side of [-1, 1]) {
-      const p = this.track.pose(zone.start + 77, side * 14.7);
+      const p = this.placement.alongside(zone.start + 77, side * 17.1, 6.9, 10.7);
+      if (!p) continue;
       const building = groupAt(this.parent, p);
       box(building, this.shell, 0, 3.7, 0, 5.7, 7.6, 10.4);
       const fanGroup = new THREE.Group();
@@ -276,11 +280,13 @@ export class Districts {
       torus.rotation.x = Math.PI / 2;
       const trim = mesh(ring, new THREE.TorusGeometry(radius - 0.29, 0.065, 7, 60), i === 1 ? this.cyan : this.violet, 0, 0, 0);
       trim.rotation.x = Math.PI / 2;
+      const modules = new Batch(ring);
       for (let a = 0; a < 12; a++) {
         const theta = a * TAU / 12;
-        box(ring, this.frame, Math.sin(theta) * radius, 0, Math.cos(theta) * radius, 1.45, 0.54, 0.74, -theta);
-        box(ring, this.cyan, Math.sin(theta) * radius, 0.3, Math.cos(theta) * radius, 0.57, 0.08, 0.25, -theta);
+        modules.box(this.frame, Math.sin(theta) * radius, 0, Math.cos(theta) * radius, 1.45, 0.54, 0.74, -theta);
+        modules.box(this.cyan, Math.sin(theta) * radius, 0.3, Math.cos(theta) * radius, 0.57, 0.08, 0.25, -theta);
       }
+      modules.flush();
       rings.push(ring);
     }
     for (let a = 0; a < 6; a++) {
@@ -313,7 +319,7 @@ export class Districts {
 
   viaduct() {
     const zone = this.zone('sky');
-    this.gantry(zone.start + 13, 'SKY VIADUCT', 'ELEVATED EXPRESS ROUTE', '#75efff', 18, 6.83);
+
     const p = this.track.pose(zone.start + 81, -16.6);
     const projector = groupAt(this.parent, p);
     box(projector, this.steel, 0, -1.7, 0, 2, 12.9, 2);

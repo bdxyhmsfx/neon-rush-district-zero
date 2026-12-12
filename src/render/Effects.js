@@ -6,11 +6,23 @@ const COLORS = {
   violet: new THREE.Color('#ba60ff'), blue: new THREE.Color('#68faff'),
   dust: new THREE.Color('#a48c87'), spark: new THREE.Color('#ffc565'), white: new THREE.Color('#effbff'),
 };
+const PAPER_COLORS = {
+  wallwatch: {
+    blue: new THREE.Color('#ffc47c'), violet: new THREE.Color('#dbc4a5'),
+    dust: new THREE.Color('#baa284'), spark: new THREE.Color('#f2ab5d'), white: new THREE.Color('#ffedc2'),
+  },
+  pingfeng: {
+    blue: new THREE.Color('#bce6b6'), violet: new THREE.Color('#fbdfae'),
+    dust: new THREE.Color('#b0aa81'), spark: new THREE.Color('#df9a65'), white: new THREE.Color('#fff4cf'),
+  },
+};
 const CAPACITY = 440;
 const TRAIL_CAPACITY = 144;
 
 export class Effects {
-  constructor(scene) {
+  constructor(scene, mapId = 'neon') {
+    this.colors = PAPER_COLORS[mapId] ?? COLORS;
+    const paper = mapId !== 'neon';
     this.random = seededRandom(1953);
     this.pool = Array.from({ length: CAPACITY }, () => ({ life: 0 }));
     this.trailPool = Array.from({ length: TRAIL_CAPACITY }, () => ({ life: 0 }));
@@ -25,7 +37,7 @@ export class Effects {
     this.geometry.setAttribute('fade', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     const material = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, blending: paper ? THREE.NormalBlending : THREE.AdditiveBlending,
       vertexShader: [
         'attribute vec3 tint; attribute float fade; attribute float size; varying vec4 vTint;',
         'void main() { vec4 view = modelViewMatrix * vec4(position, 1.0); vTint = vec4(tint, fade);',
@@ -33,7 +45,9 @@ export class Effects {
       ].join('\n'),
       fragmentShader: [
         'varying vec4 vTint; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0;',
-        'float glow = max(0.0, 1.0 - dot(p,p)); gl_FragColor = vec4(vTint.rgb * 1.65, vTint.a * glow * glow); }',
+        paper
+          ? 'float cut = 1.0 - smoothstep(.75, 1.0, abs(p.x) + abs(p.y)*.9); gl_FragColor = vec4(vTint.rgb, vTint.a*cut); }'
+          : 'float glow = max(0.0, 1.0 - dot(p,p)); gl_FragColor = vec4(vTint.rgb * 1.65, vTint.a * glow * glow); }',
       ].join('\n'),
     });
     this.points = new THREE.Points(this.geometry, material);
@@ -66,14 +80,14 @@ export class Effects {
 
   burst(kart, type) {
     const celebrate = type === 'finish';
-    const color = celebrate || type === 'reset' ? COLORS.blue : COLORS.spark;
+    const color = celebrate || type === 'reset' ? this.colors.blue : this.colors.spark;
     const count = celebrate ? 72 : 23;
     for (let i = 0; i < count; i++) {
       const theta = this.random() * TAU;
       const velocity = (celebrate ? 11 : 6) * (0.3 + this.random());
       this.put(kart.x, celebrate ? 1.9 : 0.53, kart.z, Math.sin(theta) * velocity, this.random() * 5.6,
         Math.cos(theta) * velocity, (celebrate ? 1.1 : 0.42) + this.random() * 0.55,
-        i % 4 === 1 && celebrate ? COLORS.violet : color, celebrate ? 0.14 : 0.092);
+        i % 4 === 1 && celebrate ? this.colors.violet : color, celebrate ? 0.14 : 0.092);
     }
   }
 
@@ -85,7 +99,8 @@ export class Effects {
         const boosting = kart.boost > 0;
         const sliding = kart.drift;
         if (!boosting && !sliding && kart.loc.onRoad && !kart.brake) continue;
-        const color = boosting ? COLORS.blue : sliding ? COLORS.violet : kart.brake ? COLORS.spark : COLORS.dust;
+        const color = boosting ? this.colors.blue : sliding ? this.colors.violet
+          : kart.brake ? this.colors.spark : this.colors.dust;
         const fx = Math.sin(kart.yaw);
         const fz = -Math.cos(kart.yaw);
         for (const side of [-1, 1]) {

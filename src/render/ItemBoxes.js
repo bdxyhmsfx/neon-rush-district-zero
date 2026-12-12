@@ -38,6 +38,7 @@ export class ItemBoxView {
     this.meshes = boxes.map((box, index) => {
       const mesh = new THREE.Mesh(this.geometry, this.material);
       mesh.name = box.id;
+      mesh.scale.setScalar(box.scale);
       mesh.position.set(box.x, 1.25, box.z);
       mesh.castShadow = true;
       mesh.receiveShadow = false;
@@ -46,11 +47,11 @@ export class ItemBoxView {
       return mesh;
     });
     // 每个箱子再加一圈纸带，让它在暗场景里仍有轮廓。
+    const ring = new THREE.TorusGeometry(1.02, 0.055, 5, 20);
+    const paper = new THREE.MeshBasicMaterial({ color: '#191922' });
     this.bands = boxes.map((box) => {
-      const band = new THREE.Mesh(
-        new THREE.TorusGeometry(1.02, 0.055, 5, 20),
-        new THREE.MeshBasicMaterial({ color: '#191922' }),
-      );
+      const band = new THREE.Mesh(ring, paper);
+      band.scale.setScalar(box.scale);
       band.rotation.x = Math.PI / 2;
       band.position.set(box.x, 0.5, box.z);
       this.group.add(band);
@@ -69,21 +70,9 @@ export class ItemBoxView {
       if (!visible) continue;
       mesh.position.y = 1.25 + Math.sin(time * 2.4 + mesh.userData.phase) * 0.16;
       mesh.rotation.y = time * 0.8 + mesh.userData.phase;
-      this.bands[i].position.y = mesh.position.y - 0.75;
+      this.bands[i].position.y = mesh.position.y - 0.75 * box.scale;
       this.bands[i].rotation.z = time * 0.4;
     }
   }
-
-  dispose() {
-    this.geometry.dispose();
-    this.material.dispose();
-    this.texture.dispose();
-    this.group.traverse((object) => {
-      if (object.isMesh && object.geometry !== this.geometry) {
-        object.geometry.dispose();
-        if (object.material?.dispose) object.material.dispose();
-      }
-    });
-    this.group.removeFromParent();
-  }
+  // Graphics.disposeCourse 统一回收场景内共享的几何、材质和纹理。
 }
