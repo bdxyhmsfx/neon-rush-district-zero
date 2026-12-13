@@ -115,6 +115,19 @@ export class UI {
     this.settings = settings;
     this.settings.itemsDisabled ??= {};
     this.settings.itemStrength ??= {};
+    this.wordQuizBox = byId('word-quiz');
+    this.quizWord = byId('quiz-word');
+    this.quizPhonetic = byId('quiz-phonetic');
+    this.quizOptions = byId('quiz-options');
+    this.quizTimerFill = byId('quiz-timer-fill');
+    this.quizNote = byId('quiz-note');
+    this.quizTimer = null;
+    this.quizDeadline = 0;
+    this.quizSeconds = 10;
+    this.quizQuestion = null;
+    this.quizOnAnswer = null;
+    this.quizToken = 0;
+    this.updateWordMode();
     document.addEventListener('click', (event) => {
       const bind = event.target.closest('[data-bind]');
       if (bind) {
@@ -162,8 +175,108 @@ export class UI {
       this.updateSettings();
       applySettings('items');
     });
+    this.quizOptions.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-quiz-index]');
+      if (!button || !this.quizOnAnswer) return;
+      this.chooseQuiz(Number(button.dataset.quizIndex));
+    });
+    document.addEventListener('keydown', (event) => {
+      if (!this.quizOnAnswer) return;
+      const index = Number(event.key) - 1;
+      if (index >= 0 && index < 4) {
+        event.preventDefault();
+        this.chooseQuiz(index);
+      }
+    });
     this.setTrack(track);
     if (keymap) this.setKeymap(keymap);
+  }
+
+  setWordMode(enabled) {
+    this.settings.wordQuiz = Boolean(enabled);
+    this.updateWordMode();
+  }
+
+  updateWordMode() {
+    const enabled = Boolean(this.settings.wordQuiz);
+    const button = document.querySelector('[data-action="toggle-word"]');
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(enabled));
+    const state = button.querySelector('.word-toggle-state');
+    if (state) state.textContent = enabled ? '开启' : '关闭';
+  }
+
+  showWordQuiz({ question, slot = 0, onAnswer = () => {}, seconds = 10 }) {
+    this.hideWordQuiz();
+    if (!this.wordQuizBox || !this.quizOptions) return;
+    this.quizQuestion = question;
+    this.quizSeconds = seconds;
+    this.quizDeadline = performance.now() + seconds * 1000;
+    this.quizOnAnswer = onAnswer;
+    this.quizWord.textContent = question.word;
+    this.quizPhonetic.textContent = [question.phonetic, question.pos].filter(Boolean).join('  ·  ');
+    this.quizOptions.replaceChildren();
+    question.options.forEach((text, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'quiz-option';
+      button.dataset.quizIndex = String(index);
+      const mark = document.createElement('b');
+      mark.textContent = String(index + 1);
+      button.append(mark, document.createTextNode(text));
+      this.quizOptions.append(button);
+    });
+    const who = document.body.dataset.mode === 'duo' ? (slot === 0 ? '玩家一' : '玩家二') : '';
+    this.quizNote.textContent = `${who}${who ? ' · ' : ''}10 秒内作答 · 答错或超时没有道具`;
+    this.quizTimerFill.style.width = '100%';
+    this.wordQuizBox.hidden = false;
+    this.quizTimer = setInterval(() => this.tickQuizTimer(), 100);
+  }
+
+  tickQuizTimer() {
+    if (!this.quizOnAnswer) return;
+    const ratio = Math.max(0, (this.quizDeadline - performance.now()) / (this.quizSeconds * 1000));
+    this.quizTimerFill.style.width = (ratio * 100).toFixed(1) + '%';
+    if (ratio <= 0) this.finishQuiz(null);
+  }
+
+  chooseQuiz(index) {
+    if (!this.quizOnAnswer) return;
+    const correct = index === this.quizQuestion?.answer;
+    this.finishQuiz(correct ? index : -1);
+  }
+
+  finishQuiz(selected) {
+    if (!this.quizOnAnswer) return;
+    const callback = this.quizOnAnswer;
+    this.quizOnAnswer = null;
+    clearInterval(this.quizTimer);
+    this.quizTimer = null;
+    const correct = selected !== null && selected >= 0;
+    const buttons = [...this.quizOptions.querySelectorAll('.quiz-option')];
+    buttons.forEach((button, index) => {
+      button.disabled = true;
+      if (index === this.quizQuestion?.answer) button.classList.add('correct');
+      if (index === selected && !correct) button.classList.add('wrong');
+    });
+    this.quizNote.textContent = correct ? '回答正确 · 获得道具' : '回答错误 / 超时 · 没有道具';
+    const token = ++this.quizToken;
+    window.setTimeout(() => {
+      if (token !== this.quizToken) return;
+      this.hideWordQuiz();
+      callback(correct);
+    }, 620);
+  }
+
+  hideWordQuiz() {
+    if (!this.wordQuizBox) return;
+    this.quizToken++;
+    clearInterval(this.quizTimer);
+    this.quizTimer = null;
+    this.quizOnAnswer = null;
+    this.wordQuizBox.hidden = true;
+    if (this.quizOptions) this.quizOptions.replaceChildren();
+    if (this.quizTimerFill) this.quizTimerFill.style.width = '100%';
   }
 
   setTrack(track) {
@@ -215,6 +328,7 @@ export class UI {
       button.textContent = this.settings.muted ? '音效关闭' : '音效开启';
       button.setAttribute('aria-pressed', String(!this.settings.muted));
     }
+    this.updateWordMode();
   }
 
   setKeymap(keymap) {
