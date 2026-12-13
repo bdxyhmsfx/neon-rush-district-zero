@@ -5,7 +5,7 @@ import { COAST, drive, resetMotion, settleDrift } from '../vehicles/physics.js';
 import { createProgress, rankKarts, updateProgress } from './progress.js';
 import { pushOut, railContact } from './contacts.js';
 import { BOX_RESPAWN, createItemBoxes, resetItemBoxes, updateItemBoxes as tickItemBoxes } from '../items/boxes.js';
-import { ITEM_DEFS, randomItemId } from '../items/items.js';
+import { ITEM_DEFS, itemPower, normalizeItemSettings, weightedItemId } from '../items/items.js';
 
 export const STATE = Object.freeze({
   MENU: 'menu', COUNTDOWN: 'countdown', RACING: 'racing',
@@ -15,10 +15,11 @@ export const STATE = Object.freeze({
 export const MODE = Object.freeze({ SOLO: 'solo', DUO: 'duo' });
 
 export class Race {
-  constructor(track = new Track(), emit = () => {}, { mode = MODE.SOLO } = {}) {
+  constructor(track = new Track(), emit = () => {}, { mode = MODE.SOLO, itemSettings = null } = {}) {
     this.track = track;
     this.emit = emit;
     this.mode = mode;
+    this.itemSettings = normalizeItemSettings(itemSettings ?? {});
     const propStations = track.course.roadsideProps === false ? [] : [9, 22, 34, 108, track.length - 16];
     this.obstacles = propStations.flatMap((s) =>
       [-1, 1].map((side) => ({ ...track.pose(s, side * (track.halfWidth(s) + 2.3)), radius: 0.95 })));
@@ -27,6 +28,14 @@ export class Race {
     this.mines = [];
     this.mineSerial = 0;
     this.menu();
+  }
+
+  setItemSettings(settings) {
+    this.itemSettings = normalizeItemSettings(settings ?? {});
+    for (const kart of this.karts) {
+      if (!this.itemSettings.enabled || this.itemSettings.disabled[kart.item]) kart.item = null;
+    }
+    if (!this.itemSettings.enabled) this.mines = [];
   }
 
   prepare() {
@@ -217,7 +226,9 @@ export class Race {
   }
 
   updateItemBoxes(dt) {
+    if (!this.itemSettings.enabled) return;
     tickItemBoxes(this.itemBoxes, dt);
+    const rank = this.standing();
     for (const kart of this.karts) {
       if (kart.progress.finished !== null) continue;
       // 同排箱子的拾取范围会重叠。离开这排之后才允许下一次拾取。
@@ -226,7 +237,6 @@ export class Race {
           && Math.abs(this.track.signedDistance(kart.loc.s, box.s)) < box.radius + 1)) continue;
         kart.pickupRow = null;
       }
-      if (kart.item) continue;
       let closest = null;
       let distance = Infinity;
       for (const box of this.itemBoxes) {
@@ -239,11 +249,14 @@ export class Race {
       }
       if (closest) {
         const box = closest;
+        const item = weightedItemId(rank.indexOf(kart) + 1, this.itemSettings, this.random);
+        if (!item) continue;
+        // 已有道具也覆盖，等于用新道具刷新旧道具。
         kart.pickupRow = box.row;
-        kart.item = randomItemId(this.random);
+        kart.item = item;
         kart.itemAge = 0;
         box.cooldown = BOX_RESPAWN;
-        this.emit('itemPickup', { kart, item: kart.item, box, slot: this.players.indexOf(kart) });
+        this.emit('itemPickup', { kart, item, box, slot: this.players.indexOf(kart) });
       }
     }
   }
@@ -260,6 +273,7 @@ export class Race {
     }
     const result = definition.use({
       kart, karts: this.karts, random: this.random, track: this.track, race: this,
+      power: itemPower(this.itemSettings, id),
     });
     // 飞镖/钩索没有前方目标时保持槽内道具，避免空放。
     if (!result || (result.target === null && (id === 'emp' || id === 'hook'))) return null;
@@ -304,9 +318,10 @@ export class Race {
           kart.shield = 0;
           this.emit('itemBlocked', { kart, item: 'mine' });
         } else {
-          kart.spin = ITEM_DEFS.mine.window.duration;
-          kart.slow = Math.max(kart.slow, ITEM_DEFS.mine.window.duration);
-          kart.slowFactor = Math.min(kart.slowFactor, ITEM_DEFS.mine.window.factor);
+          const duration = mine.duration ?? ITEM_DEFS.mine.window.duration;
+          kart.spin = duration;
+          kart.slow = Math.max(kart.slow, duration);
+          kart.slowFactor = Math.min(kart.slowFactor, mine.factor ?? ITEM_DEFS.mine.window.factor);
           kart.slowSource = mine.owner;
           this.emit('mineHit', { kart, mine, slot: this.players.indexOf(kart) });
         }

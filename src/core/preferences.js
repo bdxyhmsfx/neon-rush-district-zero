@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, QUALITY } from '../config.js';
 import { clamp } from './math.js';
 import { sanitizeKeymap } from './keymap.js';
+import { normalizeItemSettings } from '../items/items.js';
 
 const SETTINGS_KEY = 'neon-rush.settings.v1';
 const RECORD_KEY = 'neon-rush.record.v1';
@@ -29,6 +30,10 @@ export function loadSettings() {
     if (typeof stored[key] === 'boolean') settings[key] = stored[key];
   }
   if (Object.hasOwn(QUALITY, stored.quality)) settings.quality = stored.quality;
+  const items = normalizeItemSettings(stored);
+  settings.itemsEnabled = items.enabled;
+  settings.itemsDisabled = items.disabled;
+  settings.itemStrength = items.strength;
   return settings;
 }
 

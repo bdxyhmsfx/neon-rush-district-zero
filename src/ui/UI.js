@@ -1,7 +1,7 @@
 import { LAPS } from '../config.js';
 import { clamp } from '../core/math.js';
 import { ACTION_LABELS, keyLabel, PLAYERS, PLAYER_NAMES } from '../core/keymap.js';
-import { ITEM_DEFS } from '../items/items.js';
+import { ITEM_DEFS, ITEM_IDS, ITEM_STRENGTH } from '../items/items.js';
 import { STATE } from '../race/Race.js';
 import { COURSES, Track } from '../track/Track.js';
 import { boostLevel } from '../vehicles/physics.js';
@@ -113,6 +113,8 @@ export class UI {
     this.help = byId('help-dialog');
     this.settingsDialog = byId('settings-dialog');
     this.settings = settings;
+    this.settings.itemsDisabled ??= {};
+    this.settings.itemStrength ??= {};
     document.addEventListener('click', (event) => {
       const bind = event.target.closest('[data-bind]');
       if (bind) {
@@ -137,6 +139,29 @@ export class UI {
         applySettings(name);
       });
     }
+    const itemHolder = byId('item-settings');
+    itemHolder.innerHTML = ITEM_IDS.map((id) => {
+      const def = ITEM_DEFS[id];
+      return '<div class="item-setting" data-item="' + id + '">'
+        + '<label class="item-setting-toggle"><input type="checkbox" data-item-enable="' + id + '">'
+        + '<span class="item-setting-icon" style="color:' + def.color + '">' + def.icon + '</span>'
+        + '<span>' + def.name + '</span></label>'
+        + '<label class="item-strength"><input type="range" min="1" max="5" step="1" data-item-strength="' + id + '">'
+        + '<output data-item-output="' + id + '"></output></label></div>';
+    }).join('');
+    byId('items-enabled').addEventListener('input', (event) => {
+      this.settings.itemsEnabled = event.target.checked;
+      this.updateSettings();
+      applySettings('items');
+    });
+    itemHolder.addEventListener('input', (event) => {
+      const enable = event.target.dataset.itemEnable;
+      const strength = event.target.dataset.itemStrength;
+      if (enable) this.settings.itemsDisabled[enable] = !event.target.checked;
+      if (strength) this.settings.itemStrength[strength] = Number(event.target.value);
+      this.updateSettings();
+      applySettings('items');
+    });
     this.setTrack(track);
     if (keymap) this.setKeymap(keymap);
   }
@@ -174,6 +199,18 @@ export class UI {
     byId('bloom').checked = this.settings.bloom;
     byId('bloom').disabled = this.settings.quality === 'low' || this.track.course.id === 'pingfeng';
     byId('shake').checked = this.settings.shake;
+    byId('items-enabled').checked = this.settings.itemsEnabled;
+    for (const id of ITEM_IDS) {
+      const enabled = !this.settings.itemsDisabled?.[id];
+      const toggle = document.querySelector('[data-item-enable="' + id + '"]');
+      const slider = document.querySelector('[data-item-strength="' + id + '"]');
+      const output = document.querySelector('[data-item-output="' + id + '"]');
+      if (!toggle || !slider || !output) continue;
+      toggle.checked = enabled;
+      slider.value = String(this.settings.itemStrength?.[id] ?? ITEM_STRENGTH[id]);
+      output.value = slider.value;
+      toggle.closest('.item-setting').classList.toggle('is-off', !enabled || !this.settings.itemsEnabled);
+    }
     for (const button of document.querySelectorAll('.mute')) {
       button.textContent = this.settings.muted ? '音效关闭' : '音效开启';
       button.setAttribute('aria-pressed', String(!this.settings.muted));
@@ -350,9 +387,11 @@ export class UI {
     side.panel.classList.toggle('spinning', kart.spin > 0);
     side.item.classList.toggle('has-item', Boolean(kart.item));
     const item = kart.item ? ITEM_DEFS[kart.item] : null;
-    side.itemName.textContent = item?.name ?? '暂无道具';
-    side.itemIcon.textContent = item?.icon ?? '?';
-    side.itemIcon.style.color = item?.color ?? '';
+    const itemsOn = race.itemSettings?.enabled !== false;
+    side.item.classList.toggle('is-off', !itemsOn);
+    side.itemName.textContent = !itemsOn ? '道具关闭' : (item?.name ?? '暂无道具');
+    side.itemIcon.textContent = !itemsOn ? '—' : (item?.icon ?? '?');
+    side.itemIcon.style.color = itemsOn ? (item?.color ?? '') : '';
     side.drive.textContent = kart.spin > 0 ? '失控 ' + kart.spin.toFixed(1) + 's'
       : kart.emp > 0 ? '电磁干扰 ' + kart.emp.toFixed(1) + 's'
         : kart.slow > 0 ? '干扰 ' + kart.slow.toFixed(1) + 's'

@@ -4,7 +4,7 @@ import { STEP } from '../../src/config.js';
 import { Race, STATE } from '../../src/race/Race.js';
 import { Track, COURSES } from '../../src/track/Track.js';
 import { createItemBoxes, DEFAULT_BOX_COUNT } from '../../src/items/boxes.js';
-import { ITEM_DEFS } from '../../src/items/items.js';
+import { ITEM_DEFS, ITEM_STRENGTH, normalizeItemSettings, weightedItemId } from '../../src/items/items.js';
 import { COAST, drive } from '../../src/vehicles/physics.js';
 
 function racing(track, seedRandom = () => 0.5) {
@@ -50,8 +50,58 @@ test('touching a box grants one random item and starts its respawn', () => {
   assert.equal(events.filter((event) => event.type === 'itemPickup').length, 1);
   const count = kart.stats.items;
   race.step(STEP, COAST);
-  assert.equal(kart.item, 'boost', 'holding an item must not pick a second one');
+  assert.equal(kart.item, 'boost', 'the same row must not double-pick');
   assert.equal(kart.stats.items, count);
+});
+
+test('holding an item can be refreshed by a later box row', () => {
+  const { race, events } = racing(new Track(), () => 0.4);
+  const kart = race.player;
+  kart.item = 'boost';
+  kart.pickupRow = null;
+  const box = race.itemBoxes[10];
+  standOn(kart, box);
+  kart.loc = race.track.project(kart.x, kart.z);
+  race.updateItemBoxes(STEP);
+  assert.ok(kart.item, 'a held item must not block a later pickup');
+  assert.equal(box.cooldown > 0, true);
+  assert.equal(events.filter((event) => event.type === 'itemPickup').length, 1);
+});
+
+test('first place cannot roll emp or hook, while lower ranks can', () => {
+  const onlyAhead = normalizeItemSettings({
+    disabled: Object.fromEntries(Object.keys(ITEM_DEFS).map((id) => [id, id !== 'emp' && id !== 'hook'])),
+  });
+  assert.equal(weightedItemId(1, onlyAhead, () => 0.99), null);
+  onlyAhead.disabled.boost = false;
+  assert.equal(weightedItemId(1, onlyAhead, () => 0.99), 'boost');
+  assert.ok(['emp', 'hook'].includes(weightedItemId(4, onlyAhead, () => 0.99)));
+});
+
+test('item strength is clamped and scales the effect window', () => {
+  const settings = normalizeItemSettings({ strength: { boost: 99 } });
+  assert.equal(settings.strength.boost, 5);
+  assert.equal(settings.strength.slow, ITEM_STRENGTH.slow);
+  const { race } = racing(new Track());
+  race.setItemSettings({ strength: { boost: 4 } });
+  const kart = race.player;
+  kart.item = 'boost';
+  race.useItem(kart);
+  assert.equal(kart.boostLength, ITEM_DEFS.boost.window.duration * 2);
+});
+
+test('the master switch stops pickups and clears the slot', () => {
+  const { race } = racing(new Track());
+  const kart = race.player;
+  kart.item = 'shield';
+  race.setItemSettings({ enabled: false });
+  assert.equal(kart.item, null);
+  const box = race.itemBoxes[0];
+  standOn(kart, box);
+  kart.loc = race.track.project(kart.x, kart.z);
+  race.updateItemBoxes(STEP);
+  assert.equal(kart.item, null);
+  assert.equal(box.cooldown, 0);
 });
 
 test('boost item applies a timed speed window', () => {
