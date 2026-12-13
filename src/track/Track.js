@@ -26,8 +26,8 @@ const GATE_NODES = [0, 2, 4, 9, 11, 12, 16, 21];
 
 export const COURSES = Object.freeze({
   wallwatch: {
-    id: 'wallwatch', title: '纸艺巨城', event: '第六章 · 纸艺巨城', brand: 'WALLWATCH GP',
-    heading: ['WALL', 'WATCH'], name: '城墙守望', subtitle: '第六章',
+    id: 'wallwatch', title: '希干西纳', event: '进击的巨人 · 希干西纳', brand: 'WALLWATCH GP',
+    heading: ['Attack', 'on Titan'], name: '希干西纳', subtitle: '进击的巨人',
     color: '#e9bd70', points: WALLWATCH_POINTS, districts: WALLWATCH_DISTRICTS,
     gateNodes: [0, 8, 20, 30, 40, 54, 84], continuousRails: true,
     // 三个固定问号箱位置；改 at（赛道比例）或 s（米）即可调整。
