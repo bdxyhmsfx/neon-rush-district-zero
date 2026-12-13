@@ -113,3 +113,102 @@ test('a quick use cannot collect a neighbouring box during the same pass', () =>
   race.updateItemBoxes(STEP);
   assert.equal(k.item, 'boost');
 });
+
+test('the catalog exposes seven distinct item effects', () => {
+  assert.deepEqual(Object.keys(ITEM_DEFS), ['boost', 'slow', 'emp', 'mine', 'shield', 'chassis', 'hook']);
+  for (const definition of Object.values(ITEM_DEFS)) {
+    assert.ok(definition.name && definition.icon && definition.color);
+    assert.equal(typeof definition.use, 'function');
+  }
+});
+
+test('shield absorbs one slow and then expires', () => {
+  const { race } = racing(new Track(), () => 0);
+  const kart = race.player;
+  for (const other of race.karts) if (other !== kart) other.shield = 2;
+  kart.item = 'slow';
+  const result = race.useItem(kart);
+  assert.equal(result, 'slow');
+  const target = race.karts.find((other) => other !== kart);
+  assert.equal(target.shield, 0);
+  assert.equal(target.slow, 0);
+});
+
+test('emp locks the nearest kart ahead and blocks item use', () => {
+  const { race } = racing(new Track());
+  const kart = race.player;
+  kart.progress.verified = 100;
+  race.karts[1].progress.verified = 20;
+  race.karts[2].progress.verified = 118;
+  race.karts[3].progress.verified = 150;
+  kart.item = 'emp';
+  assert.equal(race.useItem(kart), 'emp');
+  const target = race.karts[2];
+  assert.equal(target.emp, ITEM_DEFS.emp.window.duration);
+  target.item = 'boost';
+  assert.equal(race.useItem(target), null);
+  assert.equal(target.item, 'boost');
+});
+
+test('mine can be dropped, spins a rival, and is eaten by a shield', () => {
+  const { race } = racing(new Track());
+  const kart = race.player;
+  kart.item = 'mine';
+  assert.equal(race.useItem(kart), 'mine');
+  assert.equal(race.mines.length, 1);
+  const mine = race.mines[0];
+  const rival = race.karts[1];
+  rival.x = mine.x;
+  rival.z = mine.z;
+  rival.shield = 2;
+  race.updateMines(0.7);
+  assert.equal(rival.shield, 0);
+  assert.equal(rival.spin, 0);
+
+  kart.item = 'mine';
+  race.useItem(kart);
+  const second = race.mines[0];
+  rival.x = second.x;
+  rival.z = second.z;
+  race.updateMines(0.7);
+  assert.ok(rival.spin > 0);
+  assert.ok(rival.slow > 0);
+  assert.equal(rival.slowFactor, ITEM_DEFS.mine.window.factor);
+});
+
+test('chassis sets a handling window without changing top speed', () => {
+  const { race } = racing(new Track());
+  const kart = race.player;
+  kart.item = 'chassis';
+  assert.equal(race.useItem(kart), 'chassis');
+  assert.equal(kart.handling, ITEM_DEFS.chassis.window.duration);
+  assert.equal(kart.boost, 0);
+});
+
+test('hook only fires with a target ahead and breaks after 35 m', () => {
+  const { race } = racing(new Track());
+  const kart = race.player;
+  kart.progress.verified = 100;
+  race.karts[1].progress.verified = 120;
+  kart.item = 'hook';
+  assert.equal(race.useItem(kart), 'hook');
+  assert.equal(kart.hookTarget, race.karts[1].index);
+  race.updateItemStatus();
+  assert.ok(kart.draft > 1);
+  race.karts[1].progress.verified = 140;
+  race.updateItemStatus();
+  assert.equal(kart.hook, 0);
+  assert.equal(kart.draft, 1);
+});
+
+test('emp and hook stay in the slot when nobody is ahead', () => {
+  const { race } = racing(new Track());
+  const kart = race.player;
+  kart.progress.verified = 10_000;
+  kart.item = 'emp';
+  assert.equal(race.useItem(kart), null);
+  assert.equal(kart.item, 'emp');
+  kart.item = 'hook';
+  assert.equal(race.useItem(kart), null);
+  assert.equal(kart.item, 'hook');
+});

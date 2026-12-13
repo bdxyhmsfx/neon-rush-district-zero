@@ -166,6 +166,7 @@ export async function launch(browser, width = 1280, height = 720, { software = t
       async key(key, code, pressed, virtual) {
         await call('Input.dispatchKeyEvent', {
           type: pressed ? 'rawKeyDown' : 'keyUp', key, code, windowsVirtualKeyCode: virtual,
+          location: code.startsWith('Numpad') ? 3 : 0,
         });
       },
     };
@@ -184,3 +185,4 @@ export async function waitFor(probe, timeout = 11000) {
   }
   throw new Error('Timed out while waiting for the game page');
 }
+

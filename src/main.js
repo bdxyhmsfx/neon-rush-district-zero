@@ -224,6 +224,63 @@ class Game {
           this.ui.announce('FINAL LAP', '最后一圈', 1.45, this.slotOf(value.kart));
         }
         break;
+      case 'itemPickup': {
+        const slot = this.slotOf(value.kart);
+        this.audio.play('pickup', 1, this.panOf(slot));
+        break;
+      }
+      case 'itemUse': {
+        const slot = this.slotOf(value.kart);
+        const result = value.result;
+        if (result?.blocked) {
+          const targetSlot = this.slotOf(result.target);
+          this.audio.play('shield', 1, this.panOf(targetSlot));
+          this.graphics.effects.burst(result.target, 'shield');
+          if (targetSlot >= 0) {
+            this.graphics.jolt(targetSlot, 0.55);
+            this.ui.announce('SHIELD BLOCK', '折纸护盾抵消', 0.8, targetSlot);
+          }
+          break;
+        }
+        if (value.item === 'emp') {
+          this.audio.play('emp', 1, this.panOf(slot));
+          if (result?.target) {
+            const targetSlot = this.slotOf(result.target);
+            this.graphics.effects.burst(result.target, 'emp');
+            if (targetSlot >= 0) {
+              this.graphics.jolt(targetSlot, 0.7);
+              this.ui.announce('EMP LOCK', '电磁飞镖 · 禁漂', 0.9, targetSlot);
+            }
+          }
+        } else if (value.item === 'mine') {
+          this.audio.play('mine', 1, this.panOf(slot));
+          if (slot >= 0) this.ui.announce('MINE', '碎纸地雷已布置', 0.7, slot);
+        } else if (value.item === 'shield') {
+          this.audio.play('shield', 1, this.panOf(slot));
+          if (slot >= 0) this.ui.announce('SHIELD', '折纸护盾', 0.7, slot);
+        } else if (value.item === 'chassis') {
+          this.audio.play('item', 1, this.panOf(slot));
+          if (slot >= 0) this.ui.announce('MAG CHASSIS', '磁轨底盘 · 抓地提升', 0.7, slot);
+        } else if (value.item === 'hook') {
+          this.audio.play('item', 1, this.panOf(slot));
+          if (slot >= 0) this.ui.announce('SLIPSTREAM', '尾流钩索', 0.7, slot);
+        }
+        break;
+      }
+      case 'mineHit': {
+        const slot = this.slotOf(value.kart);
+        this.audio.play('mine', 1, this.panOf(slot));
+        this.graphics.effects.burst(value.kart, 'mine');
+        if (slot >= 0) {
+          this.graphics.jolt(slot, 1);
+          this.ui.announce('SPIN OUT', '碎纸地雷 · 失控', 0.8, slot);
+        }
+        break;
+      }
+      case 'itemBlocked':
+        this.audio.play('shield', 1, this.panOf(this.slotOf(value.kart)));
+        this.graphics.effects.burst(value.kart, 'shield');
+        break;
       case 'impact': {
         const slot = this.slotOf(value);
         this.graphics.effects.burst(value, 'impact');
@@ -311,6 +368,8 @@ try {
     };
     window.__raceTest = {
       freeze() { game.manual = true; },
+      fixedRandom(value = 0) { game.race.random = () => value; },
+      useItem(slot = 0) { return game.race.useItem(game.race.players[slot]); },
       live() { game.manual = false; },
       artView({ map, mode = MODE.SOLO, quality = 'medium', s = null, second = null,
         aim = null, eye = null, lens = null, lane = null, rollingSpeed = null }) {
@@ -452,12 +511,14 @@ try {
           drawCalls: graphics.renderer.info.render.calls,
           buffer: [graphics.canvas.width, graphics.canvas.height], record: game.record,
           boxes: race.itemBoxes.map(({ s, cooldown }, i) => ({ s, cooldown, visible: graphics.itemBoxes.meshes[i].visible })),
+          mines: race.mines.map(({ x, z, owner, age }) => ({ x, z, owner, age })),
           players: race.players.map((kart) => kart.index),
           karts: race.karts.map((kart) => ({
             id: kart.driver.id, human: kart.human, x: kart.x, z: kart.z, forward: kart.forward,
             speed: kart.speed, slip: kart.slip, steering: kart.steering, drift: kart.drift,
             item: kart.item, slow: kart.slow, boost: kart.boost, s: kart.loc.s, district: race.track.district(kart.loc.s).key,
-            safe: kart.progress.safe, next: kart.progress.next, laps: kart.progress.laps,
+            shield: kart.shield, emp: kart.emp, handling: kart.handling, spin: kart.spin, hook: kart.hook,
+            hookTarget: kart.hookTarget, safe: kart.progress.safe, next: kart.progress.next, laps: kart.progress.laps,
             finish: kart.progress.finished, stats: kart.stats,
           })),
         };
@@ -468,3 +529,5 @@ try {
   console.error(error);
   document.getElementById('error-screen').hidden = false;
 }
+
+

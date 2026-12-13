@@ -1,7 +1,7 @@
-﻿import { LAPS } from '../config.js';
+import { LAPS } from '../config.js';
 import { clamp } from '../core/math.js';
 import { ACTION_LABELS, keyLabel, PLAYERS, PLAYER_NAMES } from '../core/keymap.js';
-import { itemLabel } from '../items/items.js';
+import { ITEM_DEFS } from '../items/items.js';
 import { STATE } from '../race/Race.js';
 import { COURSES, Track } from '../track/Track.js';
 import { boostLevel } from '../vehicles/physics.js';
@@ -343,11 +343,23 @@ export class UI {
     side.energyFill.style.transform = 'scaleX(' + (activeBoost ? kart.boost / kart.boostLength : kart.charge / 2.2) + ')';
     side.panel.classList.toggle('boosting', activeBoost);
     side.panel.classList.toggle('slowed', kart.slow > 0);
+    side.panel.classList.toggle('shielded', kart.shield > 0);
+    side.panel.classList.toggle('emp', kart.emp > 0);
+    side.panel.classList.toggle('chassis', kart.handling > 0);
+    side.panel.classList.toggle('hooked', kart.hook > 0);
+    side.panel.classList.toggle('spinning', kart.spin > 0);
     side.item.classList.toggle('has-item', Boolean(kart.item));
-    side.itemName.textContent = kart.item ? itemLabel(kart.item) : '暂无道具';
-    side.itemIcon.textContent = kart.item === 'boost' ? '▲' : kart.item === 'slow' ? '▼' : '?';
-    side.drive.textContent = kart.slow > 0 ? '干扰 ' + kart.slow.toFixed(1) + 's'
-      : activeBoost ? '脉冲加速' : kart.forward < -0.25 ? '倒车' : kart.drift ? '漂移中' : '前进';
+    const item = kart.item ? ITEM_DEFS[kart.item] : null;
+    side.itemName.textContent = item?.name ?? '暂无道具';
+    side.itemIcon.textContent = item?.icon ?? '?';
+    side.itemIcon.style.color = item?.color ?? '';
+    side.drive.textContent = kart.spin > 0 ? '失控 ' + kart.spin.toFixed(1) + 's'
+      : kart.emp > 0 ? '电磁干扰 ' + kart.emp.toFixed(1) + 's'
+        : kart.slow > 0 ? '干扰 ' + kart.slow.toFixed(1) + 's'
+          : kart.hook > 0 ? '尾流 ' + kart.hook.toFixed(1) + 's'
+            : kart.handling > 0 ? '磁轨 ' + kart.handling.toFixed(1) + 's'
+              : kart.shield > 0 ? '护盾 ' + kart.shield.toFixed(1) + 's'
+                : activeBoost ? '脉冲加速' : kart.forward < -0.25 ? '倒车' : kart.drift ? '漂移中' : '前进';
     side.energy.textContent = activeBoost ? kart.boost.toFixed(1) + ' s' : level ? 'LEVEL ' + level : '—';
     this.maps[side.index].draw(race.karts, kart.index);
   }

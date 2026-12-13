@@ -19,6 +19,7 @@ import { PaperCampus } from './PaperCampus.js';
 import { PaperKart } from './PaperKart.js';
 import { WallwatchWorld } from './WallwatchWorld.js';
 import { ItemBoxView } from './ItemBoxes.js';
+import { ItemFx } from './ItemFx.js';
 import { RoadsidePlacement } from './RoadsidePlacement.js';
 
 const LIGHTING = {
@@ -118,6 +119,7 @@ export class Graphics {
     const Model = mapId === 'neon' ? KartModel : PaperKart;
     this.karts = race.karts.map((kart) => new Model(this.scene, kart.driver, kart.index, mapId));
     this.itemBoxes = new ItemBoxView(this.scene, race.itemBoxes);
+    this.itemFx = new ItemFx(this.scene, race.karts);
     this.effects = new Effects(this.scene, mapId);
     // Scope the shadow pass to this course. A shared depth shader can otherwise
     // upload the previous map's last texture again after that map was disposed.
@@ -370,6 +372,8 @@ export class Graphics {
     for (const animate of this.animations) animate(this.environmentTime);
     this.itemBoxes.group.visible = !menu;
     if (!menu) this.itemBoxes.update(race.itemBoxes, this.environmentTime);
+    this.itemFx.group.visible = !menu;
+    if (!menu) this.itemFx.update(race, this.environmentTime);
     this.districts?.update(race, this.environmentTime);
     this.effects.sync();
     this.skyDome.position.copy(this.rigs[0].camera.position);

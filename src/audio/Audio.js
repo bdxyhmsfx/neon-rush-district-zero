@@ -169,6 +169,17 @@ export class Audio {
         this.noise(970, 0.18, 0.19, pan);
         this.tone(161, 51, 0.22, 0.085, 0, 'triangle', pan);
         break;
+      case 'pickup': this.tone(620, 940, 0.09, 0.055, 0, 'triangle', pan); break;
+      case 'emp':
+        this.tone(1180, 190, 0.3, 0.1, 0, 'sawtooth', pan);
+        this.noise(2300, 0.16, 0.085, pan);
+        break;
+      case 'mine':
+        this.noise(520, 0.22, 0.11, pan);
+        this.tone(190, 62, 0.28, 0.08, 0, 'square', pan);
+        break;
+      case 'shield': this.tone(440, 880, 0.18, 0.07, 0, 'sine', pan); break;
+      case 'item': this.tone(520, 760, 0.12, 0.055, 0, 'triangle', pan); break;
       case 'reset': this.tone(640, 210, 0.31, 0.095, 0, 'triangle', pan); break;
       case 'finish':
         for (const [i, note] of [261.63, 329.63, 392, 523.25, 659.25].entries()) {

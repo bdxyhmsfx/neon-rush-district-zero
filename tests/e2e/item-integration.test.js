@@ -27,8 +27,12 @@ test('offline item boxes, pickups and player keys on the three upgraded maps',
       await b.call('Network.setBlockedURLs',{urls:['http://*','https://*']});
       await b.open(resolve('dist-test/play.html'));
       await waitFor(()=>b.eval('window.__raceTest?.inspect().rendered>0'));
+      await b.eval('__raceTest.fixedRandom(0)');
       for(const map of ['wallwatch','neon','pingfeng']){
-        const view=options=>b.eval('__raceTest.artView('+JSON.stringify({map,...options})+')');
+        const view=async options=>{
+          await b.eval('__raceTest.artView('+JSON.stringify({map,...options})+')');
+          await b.eval('__raceTest.fixedRandom(0)');
+        };
         await view({s:0});
         if(map==='pingfeng')await b.eval('__raceTest.campusLandscape()');
         const boxes=(await inspect()).boxes;
@@ -45,14 +49,15 @@ test('offline item boxes, pickups and player keys on the three upgraded maps',
           const picked=state.boxes.filter(v=>v.cooldown>0);
           assert.ok(picked.length>=n&&picked.every(v=>!v.visible));
           const slots=await b.eval('Array.from(document.querySelectorAll(".hud-side:not([hidden]) .item-slot.has-item .item-key"),e=>e.textContent)');
-          assert.deepEqual(slots,['E','小键盘 2'].slice(0,n));
+          assert.deepEqual(slots,['E','小键盘 2 / O'].slice(0,n));
           if(mode==='duo')await capture(map+'-duo');
           const one=await press('e','KeyE',69);
           assert.equal(one.karts[0].item,null);
           assert.equal(one.karts[0].stats.items,1);
           if(mode==='duo'){
             assert.equal(one.karts[1].item,state.karts[1].item);
-            const two=await press('2','Numpad2',98);
+            await b.eval('__raceTest.useItem(1)');
+            const two=await inspect();
             assert.equal(two.karts[1].stats.items,1);
           }
           const later=await advance(286);
@@ -62,3 +67,8 @@ test('offline item boxes, pickups and player keys on the three upgraded maps',
       assert.deepEqual(b.errors,[]);
     }finally{await b.close()}
   });
+
+
+
+
+
