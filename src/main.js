@@ -20,7 +20,7 @@ class Game {
     this.record = loadRecord(mapId);
     this.keymap = loadKeymap();
     this.mode = MODE.SOLO;
-    this.race = new Race(new Track(COURSES[mapId]), (event, value) => this.event(event, value), { mode: this.mode });
+    this.race = new Race(new Track(COURSES[mapId]), (event, value) => this.event(event, value), { mode: this.mode, itemSettings: this.settings });
     this.canvas = document.getElementById('view');
     this.audio = new Audio(this.settings);
     this.ui = new UI(this.race.track, (action) => this.action(action), (key) => this.applySetting(key),
@@ -65,7 +65,7 @@ class Game {
 
   setCourse(mapId) {
     if (this.race.state !== STATE.MENU || this.race.track.course.id === mapId || !Object.hasOwn(COURSES, mapId)) return;
-    const race = new Race(new Track(COURSES[mapId]), undefined, { mode: this.mode });
+    const race = new Race(new Track(COURSES[mapId]), undefined, { mode: this.mode, itemSettings: this.settings });
     this.graphics.setCourse(race);
     race.emit = (event, value) => this.event(event, value);
     this.race = race;
@@ -84,6 +84,7 @@ class Game {
     saveSettings(this.settings);
     this.ui.updateSettings();
     this.audio.apply();
+    if (key === 'items') this.race.setItemSettings(this.settings);
     if (key === 'quality' || key === 'bloom') {
       this.graphics.applySettings(this.settings);
       this.graphics.setMode(this.race);
@@ -511,6 +512,7 @@ try {
           drawCalls: graphics.renderer.info.render.calls,
           buffer: [graphics.canvas.width, graphics.canvas.height], record: game.record,
           boxes: race.itemBoxes.map(({ s, cooldown }, i) => ({ s, cooldown, visible: graphics.itemBoxes.meshes[i].visible })),
+          itemSettings: race.itemSettings,
           mines: race.mines.map(({ x, z, owner, age }) => ({ x, z, owner, age })),
           players: race.players.map((kart) => kart.index),
           karts: race.karts.map((kart) => ({
@@ -529,5 +531,3 @@ try {
   console.error(error);
   document.getElementById('error-screen').hidden = false;
 }
-
-

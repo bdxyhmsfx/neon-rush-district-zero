@@ -14,8 +14,8 @@ async function screenshot(browser, name) {
 }
 
 async function click(browser, selector) {
-  const rect = await browser.eval('(() => { const r = document.querySelector(' + JSON.stringify(selector)
-    + ').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()');
+  const rect = await browser.eval('(() => { const el = document.querySelector(' + JSON.stringify(selector)
+    + '); el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()');
   for (const type of ['mousePressed', 'mouseReleased']) {
     await browser.call('Input.dispatchMouseEvent', { type, x: rect[0], y: rect[1], button: 'left', clickCount: 1 });
   }

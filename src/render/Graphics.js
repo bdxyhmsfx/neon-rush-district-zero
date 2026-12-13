@@ -370,9 +370,9 @@ export class Graphics {
     this.scene.fog.density = this.campus ? (menu ? 0.00058 : fogDensity)
       : damp(this.scene.fog.density, fogDensity, 2, dt);
     for (const animate of this.animations) animate(this.environmentTime);
-    this.itemBoxes.group.visible = !menu;
+    this.itemBoxes.group.visible = !menu && race.itemSettings?.enabled !== false;
     if (!menu) this.itemBoxes.update(race.itemBoxes, this.environmentTime);
-    this.itemFx.group.visible = !menu;
+    this.itemFx.group.visible = !menu && race.itemSettings?.enabled !== false;
     if (!menu) this.itemFx.update(race, this.environmentTime);
     this.districts?.update(race, this.environmentTime);
     this.effects.sync();
