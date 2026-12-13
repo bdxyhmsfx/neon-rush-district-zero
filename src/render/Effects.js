@@ -80,7 +80,8 @@ export class Effects {
 
   burst(kart, type) {
     const celebrate = type === 'finish';
-    const color = celebrate || type === 'reset' ? this.colors.blue : this.colors.spark;
+    const color = celebrate || type === 'reset' || type === 'shield' ? this.colors.blue
+      : type === 'emp' ? this.colors.violet : this.colors.spark;
     const count = celebrate ? 72 : 23;
     for (let i = 0; i < count; i++) {
       const theta = this.random() * TAU;

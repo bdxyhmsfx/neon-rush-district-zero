@@ -1,5 +1,36 @@
 // 道具定义集中在这里。每项都自带一个可展示/可修改的 window 元数据，
-// 以及一个只修改 kart 状态的 use()；新增道具时不需要改 Race 的分支。
+// 以及一个只修改 kart / race 状态的 use()；新增道具时不需要改 Race 的分支逻辑。
+//
+// 设计约定：
+// - 负面效果先问护盾，护盾吃掉一次后失效；
+// - 飞镖与钩索只找“前方最近”的对手，领先时拿到不产生效果；
+// - 地雷是唯一会写进 race.mines 的实体，由 Race.updateMines() 统一判定。
+export function aheadTarget(kart, karts, maxGap = 35, track = null) {
+  // progress.verified 在正式比赛里可靠；起跑/测试摆位时可能是 0 或旧值，
+  // 这时退回 loc.s，并用 signedDistance 处理跨起点线。
+  const verifiedBase = kart.progress?.verified ?? 0;
+  const base = verifiedBase > 0 ? verifiedBase : (kart.loc?.s ?? 0);
+  let best = null;
+  let gap = Infinity;
+  for (const other of karts) {
+    if (other === kart || other.progress?.finished !== null) continue;
+    const otherVerified = other.progress?.verified ?? 0;
+    const position = otherVerified > 0 ? otherVerified : (other.loc?.s ?? 0);
+    const distance = track ? track.signedDistance(base, position) : position - base;
+    if (distance > 0 && distance <= maxGap && distance < gap) {
+      best = other;
+      gap = distance;
+    }
+  }
+  return best;
+}
+
+export function absorbShield(kart) {
+  if (!(kart.shield > 0)) return false;
+  kart.shield = 0;
+  return true;
+}
+
 export const ITEM_DEFS = Object.freeze({
   boost: Object.freeze({
     id: 'boost',
@@ -17,6 +48,7 @@ export const ITEM_DEFS = Object.freeze({
       return { effect: 'boost', duration: this.window.duration };
     },
   }),
+
   slow: Object.freeze({
     id: 'slow',
     name: '干扰脉冲',
@@ -32,10 +64,126 @@ export const ITEM_DEFS = Object.freeze({
       const targets = karts.filter((other) => other !== kart && other.progress?.finished === null);
       if (targets.length === 0) return { effect: 'slow', target: null };
       const target = targets[Math.min(targets.length - 1, Math.floor(random() * targets.length))];
+      if (absorbShield(target)) return { effect: 'slow', target, blocked: true };
       target.slow = Math.max(target.slow ?? 0, this.window.duration);
       target.slowFactor = this.window.factor;
       target.slowSource = kart.index;
       return { effect: 'slow', target, duration: this.window.duration };
+    },
+  }),
+
+  emp: Object.freeze({
+    id: 'emp',
+    name: '电磁飞镖',
+    short: '禁漂',
+    icon: '↯',
+    color: '#7df9ff',
+    window: Object.freeze({
+      duration: 2.5,
+      range: 35,
+      description: '锁定前方 35 m 内最近对手，2.5 秒内无法漂移与使用道具',
+    }),
+    use({ kart, karts, track }) {
+      const target = aheadTarget(kart, karts, this.window.range, track);
+      if (!target) return { effect: 'emp', target: null };
+      if (absorbShield(target)) return { effect: 'emp', target, blocked: true };
+      target.emp = Math.max(target.emp ?? 0, this.window.duration);
+      target.drift = false;
+      target.charge = 0;
+      return { effect: 'emp', target, duration: this.window.duration };
+    },
+  }),
+
+  mine: Object.freeze({
+    id: 'mine',
+    name: '碎纸地雷',
+    short: '地雷',
+    icon: '✹',
+    color: '#ffd166',
+    window: Object.freeze({
+      duration: 1.4,
+      arm: 0.6,
+      life: 20,
+      factor: 0.7,
+      radius: 2.4,
+      description: '向车后投放地雷，20 秒内首个经过的对手失控 1.4 秒',
+    }),
+    use({ kart, race }) {
+      if (!race?.mines) return { effect: 'mine', target: null };
+      // 每人最多一枚，新的会拆掉自己的旧雷，避免终点前堆满整条路。
+      race.mines = race.mines.filter((mine) => mine.owner !== kart.index);
+      const fx = Math.sin(kart.yaw);
+      const fz = -Math.cos(kart.yaw);
+      const mine = {
+        id: 'mine-' + kart.index + '-' + (race.mineSerial = (race.mineSerial ?? 0) + 1),
+        owner: kart.index,
+        x: kart.x - fx * 3.1,
+        z: kart.z - fz * 3.1,
+        s: kart.loc.s - 3.1,
+        age: 0,
+        armed: this.window.arm,
+        life: this.window.life,
+        radius: this.window.radius,
+      };
+      race.mines.push(mine);
+      return { effect: 'mine', mine };
+    },
+  }),
+
+  shield: Object.freeze({
+    id: 'shield',
+    name: '折纸护盾',
+    short: '护盾',
+    icon: '◇',
+    color: '#8bffb0',
+    window: Object.freeze({
+      duration: 6,
+      description: '6 秒内抵挡一次减速、电磁飞镖或地雷',
+    }),
+    use({ kart }) {
+      kart.shield = Math.max(kart.shield ?? 0, this.window.duration);
+      return { effect: 'shield', duration: this.window.duration };
+    },
+  }),
+
+  chassis: Object.freeze({
+    id: 'chassis',
+    name: '磁轨底盘',
+    short: '抓地',
+    icon: '⌁',
+    color: '#b58aff',
+    window: Object.freeze({
+      duration: 4,
+      grip: 1.4,
+      steering: 1.2,
+      charge: 1.5,
+      description: '4 秒内抓地 ×1.4、转向 ×1.2、漂移蓄能 ×1.5，极速不变',
+    }),
+    use({ kart }) {
+      kart.handling = Math.max(kart.handling ?? 0, this.window.duration);
+      return { effect: 'chassis', duration: this.window.duration };
+    },
+  }),
+
+  hook: Object.freeze({
+    id: 'hook',
+    name: '尾流钩索',
+    short: '尾流',
+    icon: '≈',
+    color: '#ff8ac8',
+    window: Object.freeze({
+      duration: 3,
+      range: 35,
+      acceleration: 1.3,
+      drag: 0.9,
+      description: '锁定前方 35 m 内最近对手，3 秒内加速 +30%、阻力 -10%',
+    }),
+    use({ kart, karts, track }) {
+      const target = aheadTarget(kart, karts, this.window.range, track);
+      if (!target) return { effect: 'hook', target: null };
+      kart.hook = this.window.duration;
+      kart.hookTarget = target.index;
+      return { effect: 'hook', target, duration: this.window.duration };
     },
   }),
 });
@@ -55,3 +203,5 @@ export function randomItemId(random = Math.random) {
 export function itemLabel(id) {
   return ITEM_DEFS[id]?.name ?? '无道具';
 }
+
+

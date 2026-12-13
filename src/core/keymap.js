@@ -29,7 +29,7 @@ export const DEFAULT_KEYMAP = Object.freeze({
     right: Object.freeze(['ArrowRight']),
     drift: Object.freeze(['ShiftRight', 'Numpad0']),
     reset: Object.freeze(['Slash', 'Numpad1']),
-    item: Object.freeze(['Numpad2']),
+    item: Object.freeze(['Numpad2', 'KeyO']),
   }),
 });
 
@@ -139,3 +139,4 @@ export function keyLabel(code) {
   if (/^F\d{1,2}$/.test(code)) return code;
   return code;
 }
+

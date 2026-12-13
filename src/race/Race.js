@@ -24,6 +24,8 @@ export class Race {
       [-1, 1].map((side) => ({ ...track.pose(s, side * (track.halfWidth(s) + 2.3)), radius: 0.95 })));
     this.random = Math.random;
     this.itemBoxes = createItemBoxes(track);
+    this.mines = [];
+    this.mineSerial = 0;
     this.menu();
   }
 
@@ -32,6 +34,8 @@ export class Race {
     this.countdown = 3;
     this.finishWait = 0;
     resetItemBoxes(this.itemBoxes);
+    this.mines = [];
+    this.mineSerial = 0;
     this.humanCount = this.mode === MODE.DUO ? 2 : 1;
     this.karts = DRIVERS.map((driver, index) => {
       const human = index < this.humanCount;
@@ -128,6 +132,7 @@ export class Race {
       // 道具键是一次性动作：按下当帧生效，避免长按连续触发。
       if (this.controls[kart.index].item) this.useItem(kart);
     }
+    this.updateItemStatus();
     for (const kart of this.karts) {
       const finished = kart.progress.finished !== null;
       const control = this.controls[kart.index];
@@ -142,6 +147,7 @@ export class Race {
     }
     this.collide();
     this.updateItemBoxes(dt);
+    this.updateMines(dt);
     for (const kart of this.karts) {
       if (!kart.ai || !kart.item || kart.progress.finished !== null) continue;
       kart.itemAge += dt;
@@ -244,18 +250,71 @@ export class Race {
 
   useItem(kart) {
     if (!kart?.item || kart.progress.finished !== null) return null;
+    // 电磁干扰期间按键不生效，道具保留在槽里。
+    if (kart.emp > 0) return null;
     const id = kart.item;
     const definition = ITEM_DEFS[id];
     if (!definition) {
       kart.item = null;
       return null;
     }
-    const result = definition.use({ kart, karts: this.karts, random: this.random });
+    const result = definition.use({
+      kart, karts: this.karts, random: this.random, track: this.track, race: this,
+    });
+    // 飞镖/钩索没有前方目标时保持槽内道具，避免空放。
+    if (!result || (result.target === null && (id === 'emp' || id === 'hook'))) return null;
     kart.item = null;
     kart.itemAge = 0;
     kart.stats.items++;
     this.emit('itemUse', { kart, item: id, result, slot: this.players.indexOf(kart) });
     return id;
+  }
+
+  // 尾流每帧检查目标是否还在前方；目标冲线、被拉开 35 m 或超车后立即断线。
+  updateItemStatus() {
+    for (const kart of this.karts) {
+      if (!(kart.hook > 0)) {
+        kart.draft = 1;
+        kart.drag = 1;
+        continue;
+      }
+      const target = this.karts[kart.hookTarget];
+      const gap = target ? target.progress.verified - kart.progress.verified : -1;
+      if (!target || target.progress.finished !== null || gap <= 0 || gap > ITEM_DEFS.hook.window.range) {
+        kart.hook = 0;
+        kart.hookTarget = -1;
+        kart.draft = 1;
+        kart.drag = 1;
+        continue;
+      }
+      kart.draft = ITEM_DEFS.hook.window.acceleration;
+      kart.drag = ITEM_DEFS.hook.window.drag;
+    }
+  }
+
+  updateMines(dt) {
+    if (this.mines.length === 0) return;
+    for (const mine of this.mines) {
+      mine.age += dt;
+      if (mine.age < mine.armed) continue;
+      for (const kart of this.karts) {
+        if (kart.index === mine.owner || kart.progress.finished !== null) continue;
+        if (Math.hypot(kart.x - mine.x, kart.z - mine.z) > mine.radius) continue;
+        if (kart.shield > 0) {
+          kart.shield = 0;
+          this.emit('itemBlocked', { kart, item: 'mine' });
+        } else {
+          kart.spin = ITEM_DEFS.mine.window.duration;
+          kart.slow = Math.max(kart.slow, ITEM_DEFS.mine.window.duration);
+          kart.slowFactor = Math.min(kart.slowFactor, ITEM_DEFS.mine.window.factor);
+          kart.slowSource = mine.owner;
+          this.emit('mineHit', { kart, mine, slot: this.players.indexOf(kart) });
+        }
+        mine.dead = true;
+        break;
+      }
+    }
+    this.mines = this.mines.filter((mine) => !mine.dead && mine.age < mine.life);
   }
 
   notifyHit(kart) {
