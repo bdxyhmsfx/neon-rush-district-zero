@@ -15,11 +15,12 @@ export const STATE = Object.freeze({
 export const MODE = Object.freeze({ SOLO: 'solo', DUO: 'duo' });
 
 export class Race {
-  constructor(track = new Track(), emit = () => {}, { mode = MODE.SOLO, itemSettings = null } = {}) {
+  constructor(track = new Track(), emit = () => {}, { mode = MODE.SOLO, itemSettings = null, wordQuiz = false } = {}) {
     this.track = track;
     this.emit = emit;
     this.mode = mode;
     this.itemSettings = normalizeItemSettings(itemSettings ?? {});
+    this.wordQuiz = Boolean(wordQuiz);
     const propStations = track.course.roadsideProps === false ? [] : [9, 22, 34, 108, track.length - 16];
     this.obstacles = propStations.flatMap((s) =>
       [-1, 1].map((side) => ({ ...track.pose(s, side * (track.halfWidth(s) + 2.3)), radius: 0.95 })));
@@ -30,8 +31,14 @@ export class Race {
     this.menu();
   }
 
+  setWordQuiz(enabled) {
+    this.wordQuiz = Boolean(enabled);
+    if (!this.wordQuiz) for (const kart of this.karts) kart.quiz = null;
+  }
+
   setItemSettings(settings) {
     this.itemSettings = normalizeItemSettings(settings ?? {});
+    if (!this.itemSettings.enabled) for (const kart of this.karts) kart.quiz = null;
     for (const kart of this.karts) {
       if (!this.itemSettings.enabled || this.itemSettings.disabled[kart.item]) kart.item = null;
     }
@@ -65,6 +72,7 @@ export class Race {
       kart.resetFlash = 0;
       kart.item = null;
       kart.pickupRow = null;
+      kart.quiz = null;
       kart.itemAge = 0;
       kart.slow = 0;
       kart.slowFactor = 1;
@@ -231,6 +239,7 @@ export class Race {
     const rank = this.standing();
     for (const kart of this.karts) {
       if (kart.progress.finished !== null) continue;
+      if (kart.quiz) continue;
       // 同排箱子的拾取范围会重叠。离开这排之后才允许下一次拾取。
       if (kart.pickupRow !== null) {
         if (this.itemBoxes.some(box => box.row === kart.pickupRow
@@ -249,20 +258,43 @@ export class Race {
       }
       if (closest) {
         const box = closest;
-        const item = weightedItemId(rank.indexOf(kart) + 1, this.itemSettings, this.random);
-        if (!item) continue;
-        // 已有道具也覆盖，等于用新道具刷新旧道具。
+        const rankIndex = rank.indexOf(kart) + 1;
         kart.pickupRow = box.row;
-        kart.item = item;
-        kart.itemAge = 0;
         box.cooldown = BOX_RESPAWN;
-        this.emit('itemPickup', { kart, item, box, slot: this.players.indexOf(kart) });
+        if (this.wordQuiz && kart.human) {
+          // 先记下排名，等答题结果再决定发不发道具。
+          kart.quiz = { rank: rankIndex, box };
+          this.emit('itemQuiz', { kart, box, slot: this.players.indexOf(kart) });
+          continue;
+        }
+        this.awardItem(kart, rankIndex, box);
       }
     }
   }
 
+  awardItem(kart, rankIndex, box = null) {
+    const item = weightedItemId(rankIndex, this.itemSettings, this.random);
+    if (!item) return null;
+    // 已有道具也覆盖，等于用新道具刷新旧道具。
+    kart.item = item;
+    kart.itemAge = 0;
+    this.emit('itemPickup', { kart, item, box, slot: this.players.indexOf(kart) });
+    return item;
+  }
+
+  resolveQuiz(kart, correct) {
+    if (!kart?.quiz) return null;
+    const { rank, box } = kart.quiz;
+    kart.quiz = null;
+    const item = correct ? this.awardItem(kart, rank, box) : null;
+    this.emit('itemQuizResult', {
+      kart, item, correct: Boolean(item), slot: this.players.indexOf(kart),
+    });
+    return item;
+  }
+
   useItem(kart) {
-    if (!kart?.item || kart.progress.finished !== null) return null;
+    if (!kart?.item || kart.quiz || kart.progress.finished !== null) return null;
     // 电磁干扰期间按键不生效，道具保留在槽里。
     if (kart.emp > 0) return null;
     const id = kart.item;

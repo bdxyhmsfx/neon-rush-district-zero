@@ -26,7 +26,7 @@ export function loadSettings() {
   for (const key of ['volume', 'effects']) {
     if (Number.isFinite(stored[key])) settings[key] = clamp(stored[key], 0, 1);
   }
-  for (const key of ['bloom', 'shake', 'muted']) {
+  for (const key of ['bloom', 'shake', 'muted', 'wordQuiz']) {
     if (typeof stored[key] === 'boolean') settings[key] = stored[key];
   }
   if (Object.hasOwn(QUALITY, stored.quality)) settings.quality = stored.quality;

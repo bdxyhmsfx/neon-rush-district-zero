@@ -9,7 +9,8 @@ import { COURSES, Track } from './track/Track.js';
 import { Graphics } from './render/Graphics.js';
 import { Audio } from './audio/Audio.js';
 import { UI } from './ui/UI.js';
-import { boostLevel, resetMotion } from './vehicles/physics.js';
+import { COAST, boostLevel, resetMotion } from './vehicles/physics.js';
+import { createQuestion } from './modes/wordChallenge/questions.js';
 import { AIController, DEMO_PROFILE } from './vehicles/AIController.js';
 
 class Game {
@@ -20,7 +21,9 @@ class Game {
     this.record = loadRecord(mapId);
     this.keymap = loadKeymap();
     this.mode = MODE.SOLO;
-    this.race = new Race(new Track(COURSES[mapId]), (event, value) => this.event(event, value), { mode: this.mode, itemSettings: this.settings });
+    this.race = new Race(new Track(COURSES[mapId]), (event, value) => this.event(event, value), {
+      mode: this.mode, itemSettings: this.settings, wordQuiz: this.settings.wordQuiz,
+    });
     this.canvas = document.getElementById('view');
     this.audio = new Audio(this.settings);
     this.ui = new UI(this.race.track, (action) => this.action(action), (key) => this.applySetting(key),
@@ -49,8 +52,12 @@ class Game {
     this.manual = false;
     this.dirty = true;
     this.chargeLevels = [0, 0];
+    this.quizQueue = [];
+    this.quizSlots = new Set();
+    this.activeQuiz = null;
     this.raf = (now) => this.frame(now);
     this.ui.state(this.race, this.record);
+    this.ui.setWordMode(this.settings.wordQuiz);
     window.addEventListener('resize', () => {
       this.graphics.resize();
       this.dirty = true;
@@ -65,7 +72,9 @@ class Game {
 
   setCourse(mapId) {
     if (this.race.state !== STATE.MENU || this.race.track.course.id === mapId || !Object.hasOwn(COURSES, mapId)) return;
-    const race = new Race(new Track(COURSES[mapId]), undefined, { mode: this.mode, itemSettings: this.settings });
+    const race = new Race(new Track(COURSES[mapId]), undefined, {
+      mode: this.mode, itemSettings: this.settings, wordQuiz: this.settings.wordQuiz,
+    });
     this.graphics.setCourse(race);
     race.emit = (event, value) => this.event(event, value);
     this.race = race;
@@ -135,6 +144,7 @@ class Game {
       case 'start':
       case 'restart':
         this.ui.closeDialog();
+        this.cancelQuizzes();
         this.race.start(this.mode);
         this.canvas.focus();
         break;
@@ -145,6 +155,13 @@ class Game {
       case 'menu': this.race.menu(); break;
       case 'mode-solo': this.setMode(MODE.SOLO); break;
       case 'mode-duo': this.setMode(MODE.DUO); break;
+      case 'toggle-word':
+        this.settings.wordQuiz = !this.settings.wordQuiz;
+        saveSettings(this.settings);
+        this.race.setWordQuiz(this.settings.wordQuiz);
+        if (!this.settings.wordQuiz) this.cancelQuizzes();
+        this.ui.updateWordMode();
+        break;
       case 'reset-keys':
         this.keymap = resetKeymap(this.keymap, 'p1');
         this.keymap = resetKeymap(this.keymap, 'p2');
@@ -181,6 +198,51 @@ class Game {
     return before !== this.race.state;
   }
 
+  showNextQuiz() {
+    if (this.activeQuiz) return;
+    while (this.quizQueue.length) {
+      const entry = this.quizQueue.shift();
+      const slot = this.slotOf(entry.kart);
+      if (!entry.kart.quiz || slot < 0 || this.race.state !== STATE.RACING) {
+        if (entry.kart.quiz) this.race.resolveQuiz(entry.kart, false);
+        continue;
+      }
+      this.activeQuiz = entry;
+      this.quizSlots.add(slot);
+      const question = createQuestion(this.race.random);
+      this.ui.showWordQuiz({
+        question,
+        slot,
+        seconds: 10,
+        onAnswer: (correct) => this.answerQuiz(entry, correct),
+      });
+      return;
+    }
+  }
+
+  answerQuiz(entry, correct) {
+    if (this.activeQuiz !== entry) return;
+    this.activeQuiz = null;
+    const slot = this.slotOf(entry.kart);
+    this.quizSlots.delete(slot);
+    const item = this.race.resolveQuiz(entry.kart, correct);
+    if (correct) {
+      this.ui.announce('WORD CLEAR', '答对 · 获得道具', 0.9, slot);
+    } else {
+      this.ui.announce('WORD MISS', item ? '答错 · 保留原道具' : '答错 · 没有道具', 0.9, slot);
+    }
+    this.showNextQuiz();
+  }
+
+  cancelQuizzes() {
+    const active = this.activeQuiz;
+    this.activeQuiz = null;
+    this.quizQueue = [];
+    this.quizSlots.clear();
+    this.ui?.hideWordQuiz();
+    if (active?.kart?.quiz) this.race.resolveQuiz(active.kart, false);
+  }
+
   slotOf(kart) {
     return this.race.players.indexOf(kart);
   }
@@ -194,7 +256,10 @@ class Game {
     switch (type) {
       case 'state':
         this.dirty = true;
-        if (value !== STATE.RACING) this.input?.clear();
+        if (value !== STATE.RACING) {
+          this.input?.clear();
+          this.cancelQuizzes();
+        }
         this.input?.setPlayers(this.race.humanCount);
         if (value === STATE.COUNTDOWN || value === STATE.MENU) {
           this.graphics.effects.clear();
@@ -224,6 +289,10 @@ class Game {
         if (value.lap === 3) {
           this.ui.announce('FINAL LAP', '最后一圈', 1.45, this.slotOf(value.kart));
         }
+        break;
+      case 'itemQuiz':
+        this.quizQueue.push(value);
+        this.showNextQuiz();
         break;
       case 'itemPickup': {
         const slot = this.slotOf(value.kart);
@@ -315,7 +384,10 @@ class Game {
 
   tick() {
     if ([STATE.COUNTDOWN, STATE.RACING, STATE.FINISHED].includes(this.race.state)) this.ui.clock += STEP;
-    this.race.step(STEP, this.input.readAll(this.race.humanCount));
+    const inputs = this.input.readAll(this.race.humanCount);
+    // 答题只冻结触发者的驾驶输入；对手和比赛时间照常推进。
+    for (const slot of this.quizSlots) if (inputs[slot]) inputs[slot] = COAST;
+    this.race.step(STEP, inputs);
     if (this.race.state !== STATE.RACING && this.race.state !== STATE.FINISHED) return;
     this.graphics.effects.step(this.race.karts, STEP);
     for (const [slot, kart] of this.race.players.entries()) {
@@ -371,6 +443,29 @@ try {
       freeze() { game.manual = true; },
       fixedRandom(value = 0) { game.race.random = () => value; },
       useItem(slot = 0) { return game.race.useItem(game.race.players[slot]); },
+      wordQuizAt(row = 0, slot = 0) {
+        const { race } = game;
+        const kart = race.players[slot];
+        const box = race.itemBoxes[row * 5 + 2];
+        kart.x = box.x;
+        kart.z = box.z;
+        kart.loc = race.track.project(kart.x, kart.z);
+        race.updateItemBoxes(STEP);
+        game.paint(0, 1);
+        return { active: Boolean(game.activeQuiz), quiz: Boolean(kart.quiz), box: box.id };
+      },
+      answerWordQuiz(index) {
+        document.querySelectorAll('.quiz-option')[index]?.click();
+      },
+      wordQuizState() {
+        return {
+          enabled: Boolean(game.settings.wordQuiz),
+          active: Boolean(game.activeQuiz),
+          slots: [...game.quizSlots],
+          items: game.race.players.map((kart) => kart.item),
+          question: game.activeQuiz ? game.ui.quizQuestion : null,
+        };
+      },
       live() { game.manual = false; },
       artView({ map, mode = MODE.SOLO, quality = 'medium', s = null, second = null,
         aim = null, eye = null, lens = null, lane = null, rollingSpeed = null }) {

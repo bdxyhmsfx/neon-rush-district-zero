@@ -40,6 +40,11 @@
             <button class="mode-button" type="button" data-action="mode-solo" aria-pressed="true">单人竞速</button>
             <button class="mode-button" type="button" data-action="mode-duo" aria-pressed="false">本地双人</button>
           </div>
+          <button class="word-toggle" type="button" data-action="toggle-word" aria-pressed="false">
+            <span class="word-toggle-mark" aria-hidden="true">?</span>
+            <span><strong>单词挑战</strong><small>吃道具前答对四六级单词</small></span>
+            <span class="word-toggle-state">关闭</span>
+          </button>
           <div class="menu-actions">
             <button class="button primary" type="button" data-action="start">开始比赛 <b aria-hidden="true">↗</b></button>
             <div class="secondary-actions">
@@ -138,6 +143,18 @@
           </div>
           <button class="button subtle mute" type="button" data-action="mute">音效开启</button>
           <button class="button subtle" type="button" data-action="menu">返回主菜单</button>
+        </div>
+      </section>
+
+      <section class="word-quiz" id="word-quiz" aria-label="单词挑战" hidden>
+        <div class="word-quiz-card">
+          <p class="eyebrow">WORD CHALLENGE</p>
+          <div class="word-quiz-timer" aria-hidden="true"><i id="quiz-timer-fill"></i></div>
+          <h2 id="quiz-word">word</h2>
+          <p class="quiz-phonetic" id="quiz-phonetic"></p>
+          <p class="quiz-prompt">选出正确的中文释义，答对才获得道具。</p>
+          <div class="quiz-options" id="quiz-options" role="group" aria-label="中文释义选项"></div>
+          <p class="quiz-note" id="quiz-note">10 秒内作答 · 答错或超时没有道具</p>
         </div>
       </section>
 
