@@ -9,6 +9,7 @@ import { boostLevel } from '../vehicles/physics.js';
 
 const byId = (id) => document.getElementById(id);
 const pad = (n, size = 2) => String(n).padStart(size, '0');
+const PICKUP_DURATION = 1.8;
 const globalSlots = ['home', 'hud', 'pause', 'results', 'home-record', 'finish-actions', 'result-label',
   'result-title', 'result-rank', 'result-time', 'result-lap', 'result-drifts', 'result-drift-time',
   'result-boosts', 'result-record', 'results-list', 'duo-summary', 'keymap-hint'];
@@ -90,6 +91,8 @@ function sideNodes(root, index) {
     drive: query('.drive-label'), energy: query('.energy-level'), energyFill: query('.energy-fill'),
     item: query('.item-slot'), itemIcon: query('.item-icon'), itemName: query('.item-name'), itemKey: query('.item-key'),
     message: query('.race-message'), main: query('.message-main'), sub: query('.message-sub'),
+    pickup: query('.pickup-toast'), pickupIcon: query('.pickup-toast-icon'),
+    pickupLabel: query('.pickup-toast-label'), pickupName: query('.pickup-toast-name'),
     mapCanvas: query('.mini-map'),
   };
 }
@@ -105,6 +108,7 @@ export class UI {
       new MiniMap(button.querySelector('canvas'), preview).draw([]);
     }
     this.messages = [null, null];
+    this.pickups = [null, null];
     this.lastRank = ['', ''];
     this.lastSector = ['', ''];
     this.clock = 0;
@@ -486,6 +490,7 @@ export class UI {
     base.textContent = duo ? '本地双人 · 成绩不计入单人纪录' : '历史最快 · ' + formatTime(record.time);
     if (state === STATE.RESULTS) this.results(race, record);
     if (state === STATE.MENU || state === STATE.COUNTDOWN) this.messages = [null, null];
+    this.clearPickup();
   }
 
   announce(main, sub, duration, slot = null) {
@@ -495,12 +500,55 @@ export class UI {
     }
   }
 
+  pickup(itemId, slot = null, { source = 'box', refreshed = false } = {}) {
+    const item = ITEM_DEFS[itemId];
+    if (!item) return;
+    const targets = slot === null ? [0, 1] : [slot];
+    for (const index of targets) {
+      const side = this.sides[index];
+      if (!side?.pickup) continue;
+      side.pickupIcon.textContent = item.icon;
+      side.pickupIcon.style.color = item.color;
+      side.pickupLabel.textContent = source === 'quiz' ? '答对获得' : refreshed ? '道具已刷新' : '获得道具';
+      side.pickupName.textContent = item.name;
+      side.pickup.dataset.source = source;
+      side.pickup.hidden = false;
+      side.pickup.classList.remove('is-visible');
+      void side.pickup.offsetWidth;
+      side.pickup.classList.add('is-visible');
+      this.pickups[index] = { until: this.clock + PICKUP_DURATION };
+    }
+  }
+
+  clearPickup() {
+    this.pickups = [null, null];
+    for (const side of this.sides) {
+      if (!side.pickup) continue;
+      side.pickup.hidden = true;
+      side.pickup.classList.remove('is-visible');
+    }
+  }
+
+  updatePickup(side, index) {
+    const pickup = this.pickups[index];
+    if (!pickup || pickup.until <= this.clock) {
+      this.pickups[index] = null;
+      side.pickup.hidden = true;
+      side.pickup.classList.remove('is-visible');
+      return;
+    }
+    side.pickup.hidden = false;
+    // 最后 0.3 秒先淡出，计时结束后再隐藏。
+    side.pickup.classList.toggle('is-visible', pickup.until - this.clock > 0.3);
+  }
+
   update(race) {
     if (race.state === STATE.MENU || race.state === STATE.RESULTS || race.state === STATE.PAUSED) return;
     const standing = race.standing();
     for (const [i, side] of this.sides.entries()) {
       const kart = race.players[i];
       if (!kart || side.root.hidden) continue;
+      this.updatePickup(side, i);
       this.updateSide(race, kart, side, standing);
       const rank = standing.indexOf(kart) + 1;
       if (race.state === STATE.COUNTDOWN) {

@@ -66,18 +66,24 @@ test('a wrong answer leaves the karts empty and clears the quiz', () => {
 });
 
 test('a correct answer awards the weighted item and can refresh an old one', () => {
-  const { race } = racing(new Track(), () => 0);
+  const { race, events } = racing(new Track(), () => 0);
   const kart = race.player;
   standOn(race, kart, race.itemBoxes[0]);
   race.updateItemBoxes(STEP);
   assert.equal(race.resolveQuiz(kart, true), 'boost');
   assert.equal(kart.item, 'boost');
+  const first = events.findLast((event) => event.type === 'itemPickup');
+  assert.equal(first.value.source, 'quiz');
+  assert.equal(first.value.refreshed, false);
 
   kart.pickupRow = null;
   standOn(race, kart, race.itemBoxes[5]);
   race.updateItemBoxes(STEP);
   assert.equal(race.resolveQuiz(kart, true), 'boost');
   assert.equal(kart.item, 'boost');
+  const second = events.findLast((event) => event.type === 'itemPickup');
+  assert.equal(second.value.source, 'quiz');
+  assert.equal(second.value.refreshed, true);
 });
 
 test('a quiz blocks item use until it is resolved', () => {

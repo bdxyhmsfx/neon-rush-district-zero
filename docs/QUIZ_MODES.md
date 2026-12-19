@@ -9,7 +9,7 @@
 1. 打开“知识挑战”（`quizEnabled`，默认关闭）后，人类玩家穿过问号箱会弹出一道四选一题；关闭时沿用原来的直接发道具。
 2. 每道题 **10 秒**。答对才获得按名次加权的随机道具；答错或超时为空手。
 3. 答题只冻结触发者本人的驾驶输入，对手、AI 和其他玩家继续比赛；双人模式下两人各自在左右半屏独立答题。
-4. 已有道具时答对会**直接刷新**，不叠加。答完会显示对错、正确答案与解析。
+4. 已有道具时答对会**直接刷新**，不叠加。答完会显示对错、正确答案与解析；答对后该玩家视角顶部浮出约 1.8 秒的半透明“答对获得 + 道具名”提示，不再弹遮挡视野的 `CLEAR` 大字。
 5. 答题期间不能使用道具；暂停、结算、回菜单、重开都会取消未完成的题目。
 6. 答对后的发道具流程完全复用现有道具系统：第一名（`place === 0`）不抽电磁飞镖和尾流钩索；名次越靠后越容易抽到高强度道具；道具强度设置同样生效。
 
@@ -94,6 +94,13 @@ node scripts/build-math-questions.mjs
 - 题目卡片保留原 `#word-quiz` / `#word-quiz-p2` 结构与 id，通过 eyebrow（`WORD CHALLENGE` / `MATH CHALLENGE`）、标题、音标、提示语、选项和 10 秒进度条统一展示两类题。
 - 数学题按展示类型区分：纯算式用大号 Cambria Math，文字题用中文正文并缩小字号；选项同时支持文本、分数、根号、π、∞ 等。
 
+### 拾取提示（2026-12-20）
+
+- `Race.awardItem(kart, rankIndex, box = null, source = 'box')` 会在发道具时广播 `itemPickup`：`{ kart, item, box, slot, refreshed, source }`。直接拾取/刷新时 `source = 'box'`，答题答对时 `resolveQuiz` 传 `source = 'quiz'`。
+- `UI.pickup(itemId, slot = null, { source, refreshed })` 把 `获得道具 / 道具已刷新 / 答对获得` 和道具名写进该玩家 `.hud-side` 顶部的 `.pickup-toast`，显示 `1.8` 秒（最后 `0.3` 秒淡出）；`update()` 每帧推进，`state()` 和切场时清空。
+- 单人与双人共用同一套结构：双人左右 `.hud-side` 各有一条，互不覆盖；`pointer-events: none`，背景与文字均为 rgba 半透明，不挡中心赛道。窄屏（`max-width: 1100px`）双人时提示下移，避免与顶部计时/排名重叠。
+- 答对只在 `source = 'quiz'` 的 toast 中显示“答对获得”；答错仍走中央 `MISS` 反馈。答题期间答对不再弹 `CLEAR` 大字，避免占用视野。
+
 ## 测试
 
 ```powershell
@@ -102,10 +109,11 @@ npm run build
 npm run test:browser
 ```
 
-- 单元测试：`tests/unit/quizModes.test.js` 8 项，覆盖 200 题结构、四选一唯一答案、四个学段、工厂分派、常用词池、normalizer 和本地保存。
-- 浏览器：`tests/e2e/quiz-modes.test.js` 通过真实鼠标切换“算术·高中”和“单词·六级”，验证数学题展示、答对发道具、切回单词后抽到六级常用词。
+- 单元测试：`npm test` 65 项；其中 `tests/unit/quizModes.test.js` 8 项覆盖 200 题结构、四选一唯一答案、四个学段、工厂分派、常用词池、normalizer 和本地保存。`tests/unit/wordQuiz.test.js` 校验答对发道具的 `source` 与刷新标记。
+- 浏览器：`tests/e2e/quiz-modes.test.js` 2 项——通过真实鼠标切换“算术·高中”和“单词·六级”，验证数学题展示、答对发道具（含半透明提示、来源 `quiz`）和切回单词后抽到六级常用词；另一项验证双人左右同时弹题、各自答对后分别出现半透明提示且不覆盖顶部 HUD。
+- `tests/e2e/item-integration.test.js` 额外校验直接拾取/刷新的提示文案、透明度、位置、`pointer-events: none` 与 1.8 秒后隐藏。
 - 本地额外实机验证（脚本与原始截图保存在仓库外 `analysis-tools/quiz-mode-work/`，未入库）检查了双人左右同时弹题、1440×900 与 1280×720 首页不重叠、无 console error。
-- 画面：`docs/screenshots/quiz-menu.png`、`word-quiz.png`、`math-quiz.png`、`duo-math-quiz.png`。
+- 画面：`docs/screenshots/quiz-menu.png`、`word-quiz.png`、`math-quiz.png`、`duo-math-quiz.png`；拾取提示见 `pickup-toast-solo.png`、`pickup-toast-duo.png`、`pickup-toast-quiz.png`。
 
 ## 边界
 

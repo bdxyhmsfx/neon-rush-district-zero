@@ -99,3 +99,21 @@
 新增测试文件：`tests/unit/quizModes.test.js`（8 项）、`tests/e2e/quiz-modes.test.js`（1 项）。实机截图：[主菜单选择](screenshots/quiz-menu.png)、[单词挑战](screenshots/word-quiz.png)、[算术挑战](screenshots/math-quiz.png)、[双人答题](screenshots/duo-math-quiz.png)。
 
 说明：`npm run test:browser` 在本机 PowerShell 中因 Vite 的 chunk 体积警告写入 stderr 会显示 `exit code: 1`，但测试运行器结果为 `tests 12 / pass 7 / fail 0 / skipped 5`，构建产物已生成；不是测试失败。
+
+## 道具拾取半透明提示（2026-12-20 补充）
+
+环境：Windows x64、Node.js v24.18.0、Vite 8.0.8；Edge 159.0.4402.72（CDP，1440×900 截图与 1280×720 回归）。Chrome 用例因本机未安装 Chrome 跳过。
+
+| 验收项 | 验证方式 | 结果 |
+|---|---|---|
+| 直接拾取提示 | solo 穿过问号箱后 `.pickup-toast` 显示“获得道具 + 道具名”，背景/文字为 rgba 半透明，`pointer-events:none`，位于本视角内；1.8 秒后隐藏 | 通过（`item-integration`） |
+| 刷新文案 | 已有道具再次穿过箱子，事件 `refreshed=true`，提示文案为“道具已刷新”，不叠加 | 通过（单测 + E2E） |
+| 答对提示 | 算术/单词答对后提示“答对获得 + 道具名”，`data-source=quiz`，不再弹遮挡视野的 `CLEAR` 大字；答错仍显示 `MISS` | 通过（`quiz-modes`） |
+| 双人适配 | 左右半屏各自显示提示，1280 宽下两提示均在本半屏内，不覆盖 `.hud-top` 计时/排名面板 | 通过（`quiz-modes` 第 2 项） |
+| 720p 布局 | 1280×720 下知识挑战菜单 `contentBottom=646 < footerTop=677`；双人提示不压顶部 HUD | 通过 |
+| 回归 | `npm test` 65 项通过；全量 `npm run test:browser` 13 项中 8 项通过、5 项 Chrome 用例跳过、0 失败 | 通过 |
+| 构建 | `dist/play.html` 9,520,148 字节；同步到 `docs/play.html` 与工作区 USB 便携版，约 9.5 MB、离线单文件 | 通过 |
+
+新增/调整测试：`tests/unit/items.test.js`、`tests/unit/wordQuiz.test.js`、`tests/e2e/item-integration.test.js`、`tests/e2e/quiz-modes.test.js`（新增“双人各自提示”用例）。截图：[单人拾取](screenshots/pickup-toast-solo.png)、[双人各自拾取](screenshots/pickup-toast-duo.png)、[答题答对提示](screenshots/pickup-toast-quiz.png)（1440×900，脚本在工作区 `analysis-tools/pickup-toast-shot.mjs`）。
+
+说明：全量 `npm run test:browser` 仍因 Vite chunk 体积警告写入 stderr 在 PowerShell 中显示 `exit code: 1`；实际 `node --test` 汇总为 `tests 13 / pass 8 / fail 0 / skipped 5`，`dist/play.html` 已生成。

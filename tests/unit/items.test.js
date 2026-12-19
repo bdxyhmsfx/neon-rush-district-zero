@@ -47,7 +47,10 @@ test('touching a box grants one random item and starts its respawn', () => {
   race.step(STEP, COAST);
   assert.equal(kart.item, 'boost');
   assert.equal(box.cooldown > 0, true);
-  assert.equal(events.filter((event) => event.type === 'itemPickup').length, 1);
+  const pickups = events.filter((event) => event.type === 'itemPickup');
+  assert.equal(pickups.length, 1);
+  assert.equal(pickups[0].value.refreshed, false);
+  assert.equal(pickups[0].value.source, 'box');
   const count = kart.stats.items;
   race.step(STEP, COAST);
   assert.equal(kart.item, 'boost', 'the same row must not double-pick');
@@ -65,7 +68,10 @@ test('holding an item can be refreshed by a later box row', () => {
   race.updateItemBoxes(STEP);
   assert.ok(kart.item, 'a held item must not block a later pickup');
   assert.equal(box.cooldown > 0, true);
-  assert.equal(events.filter((event) => event.type === 'itemPickup').length, 1);
+  const pickups = events.filter((event) => event.type === 'itemPickup');
+  assert.equal(pickups.length, 1);
+  assert.equal(pickups[0].value.refreshed, true);
+  assert.equal(pickups[0].value.source, 'box');
 });
 
 test('first place cannot roll emp or hook, while lower ranks can', () => {

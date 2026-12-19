@@ -328,6 +328,27 @@ kbd { display: inline-block; min-width: 1.46em; padding: .11em .35em; border: 1p
 .boosting .energy-bar i { background: #9affff; }
 
 .race-message { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); text-align: center; width: min(90vw, 680px); }
+.pickup-toast { position: absolute; left: 50%; top: clamp(70px, 11.5vh, 112px); transform: translate(-50%, -5px);
+  display: flex; align-items: center; gap: 8px; max-width: min(78%, 330px); padding: 6px 15px 6px 9px;
+  border: 1px solid #7ee9ff38; border-radius: 999px; pointer-events: none; user-select: none;
+  background: linear-gradient(90deg, #0713226b, #07132233); color: rgba(232, 247, 255, .84);
+  text-shadow: 0 1px 5px #0006; backdrop-filter: blur(2px); opacity: 0;
+  transition: opacity .28s ease, transform .28s ease; }
+.pickup-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.pickup-toast[data-source="quiz"] { border-color: #ffd78252; }
+.pickup-toast-icon { display: grid; place-items: center; width: 24px; height: 24px; flex: none;
+  color: rgba(255, 248, 225, .92); background: #f2e8d52b; border: 1px solid #f2e8d54d; border-radius: 50%;
+  font: 800 .95rem var(--mono); }
+.pickup-toast-copy { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.pickup-toast-label { flex: none; color: rgba(215, 245, 255, .82); font: 600 .66rem var(--mono); letter-spacing: .12em; }
+.pickup-toast-name { overflow: hidden; color: rgba(255, 247, 225, .94); font-size: 1rem; font-weight: 700;
+  text-overflow: ellipsis; white-space: nowrap; }
+body[data-mode="duo"] .pickup-toast { max-width: 84%; padding-right: 11px; }
+body[data-mode="duo"] .pickup-toast-label { font-size: .6rem; letter-spacing: .08em; }
+body[data-mode="duo"] .pickup-toast-name { font-size: .88rem; }
+@media (max-width: 1100px) {
+  body[data-mode="duo"] .pickup-toast { top: clamp(150px, 22vh, 176px); }
+}
 .message-main { font: italic 850 clamp(2rem, 8vh, 5rem) / 1 var(--mono); text-shadow: 0 2px 12px #000, 0 0 35px #51e7ff77; color: #c3feff; }
 .message-sub { display: inline-block; padding: 4px 13px; background: #111b2ce0; border-top: 1px solid var(--line); margin-top: 9px; color: var(--ice); font-size: .79rem; letter-spacing: .08em; }
 .race-message[data-style="countdown"] .message-main { font-size: clamp(4.5rem, 15vh, 9rem); color: #edfdff; }

@@ -48,6 +48,24 @@ test('offline item boxes, pickups and player keys on the three upgraded maps',
           assert.ok(state.karts.slice(0,n).every(k=>k.item));
           const picked=state.boxes.filter(v=>v.cooldown>0);
           assert.ok(picked.length>=n&&picked.every(v=>!v.visible));
+          const pickups=await b.eval(`Array.from(document.querySelectorAll('.hud-side:not([hidden]) .pickup-toast')).map(el=>{
+            const name=el.querySelector('.pickup-toast-name');
+            const rect=el.getBoundingClientRect();
+            return { visible:!el.hidden&&el.classList.contains('is-visible'), label:el.querySelector('.pickup-toast-label').textContent,
+              name:name.textContent, color:getComputedStyle(name).color, pointer:getComputedStyle(el).pointerEvents,
+              source:el.dataset.source, rect:[rect.left,rect.right,rect.top,rect.bottom] };
+          })`);
+          assert.equal(pickups.length,n);
+          for(const [i,p] of pickups.entries()){
+            assert.equal(p.visible,true);
+            assert.equal(p.label,'获得道具');
+            assert.ok(p.name.length>0);
+            assert.match(p.color,/rgba\(.*, 0\.\d+\)/,'pickup text should stay translucent');
+            assert.equal(p.pointer,'none');
+            assert.equal(p.source,'box');
+            const span=n===2?800:1600;
+            assert.ok(p.rect[0]>=i*span-1&&p.rect[1]<=(i+1)*span+1,'each pickup toast stays inside its own view');
+          }
           const slots=await b.eval('Array.from(document.querySelectorAll(".hud-side:not([hidden]) .item-slot.has-item .item-key"),e=>e.textContent)');
           assert.deepEqual(slots,['E','小键盘 2 / O'].slice(0,n));
           if(mode==='duo')await capture(map+'-duo');
@@ -62,13 +80,13 @@ test('offline item boxes, pickups and player keys on the three upgraded maps',
           }
           const later=await advance(286);
           assert.ok(later.boxes.slice(0,5).every(v=>v.visible&&v.cooldown===0));
+          assert.equal(await b.eval('Array.from(document.querySelectorAll(".pickup-toast")).every(e=>e.hidden)'),true,
+            'pickup toast should fade out by itself');
         }
       }
       assert.deepEqual(b.errors,[]);
     }finally{await b.close()}
   });
-
-
 
 
 

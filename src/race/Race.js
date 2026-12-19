@@ -272,13 +272,16 @@ export class Race {
     }
   }
 
-  awardItem(kart, rankIndex, box = null) {
+  awardItem(kart, rankIndex, box = null, source = 'box') {
     const item = weightedItemId(rankIndex, this.itemSettings, this.random);
     if (!item) return null;
+    const refreshed = Boolean(kart.item);
     // 已有道具也覆盖，等于用新道具刷新旧道具。
     kart.item = item;
     kart.itemAge = 0;
-    this.emit('itemPickup', { kart, item, box, slot: this.players.indexOf(kart) });
+    this.emit('itemPickup', {
+      kart, item, box, slot: this.players.indexOf(kart), refreshed, source,
+    });
     return item;
   }
 
@@ -286,7 +289,7 @@ export class Race {
     if (!kart?.quiz) return null;
     const { rank, box } = kart.quiz;
     kart.quiz = null;
-    const item = correct ? this.awardItem(kart, rank, box) : null;
+    const item = correct ? this.awardItem(kart, rank, box, 'quiz') : null;
     this.emit('itemQuizResult', {
       kart, item, correct: Boolean(item), slot: this.players.indexOf(kart),
     });

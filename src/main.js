@@ -272,7 +272,8 @@ class Game {
     const item = this.race.resolveQuiz(entry.kart, correct);
     const prefix = entry.subject === 'math' ? 'MATH' : 'WORD';
     if (correct) {
-      this.ui.announce(prefix + ' CLEAR', '答对 · 获得道具', 0.9, slot);
+      // 答对奖励由顶部的半透明拾取提示接管；没有可用道具时才回退到文字提示。
+      if (!item) this.ui.announce(prefix + ' CLEAR', '答对 · 没有可用道具', 0.9, slot);
     } else {
       this.ui.announce(prefix + ' MISS', item ? '答错 · 保留原道具' : '答错 · 没有道具', 0.9, slot);
     }
@@ -342,6 +343,9 @@ class Game {
       case 'itemPickup': {
         const slot = this.slotOf(value.kart);
         this.audio.play('pickup', 1, this.panOf(slot));
+        if (slot >= 0) {
+          this.ui.pickup(value.item, slot, { source: value.source, refreshed: value.refreshed });
+        }
         break;
       }
       case 'itemUse': {
