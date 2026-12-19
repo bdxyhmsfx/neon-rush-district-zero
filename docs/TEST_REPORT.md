@@ -79,3 +79,23 @@
 - 浏览器端 6 项通过（5 项 Chrome 用例因本机未安装 Chrome 跳过，Edge 生产页与 item 集成用例通过）；item 用例覆盖三张地图各 15 个箱子、P1/P2 拾取与使用、AI 使用新道具。
 - `npm run build` 生成约 9.0 MB 的 `dist/play.html`，离线可玩。
 - 截图：[五道具实机](screenshots/five-items-preview.png)。
+
+## 知识挑战：单词 + 算术（2026-12-20）
+
+环境：Windows x64、Node.js v24.18.0、Vite 8.0.8；本机未安装 Chrome，浏览器用例使用 Edge 159.0.4402.72（CDP，1280×720）。
+
+| 验收项 | 验证方式 | 结果 |
+|---|---|---|
+| 算术题库 | 4 个学段各 50 题，共 200 题；四选一答案唯一、题号唯一、解析齐全 | 通过 |
+| 单词常用词 | 四/六级题池仅抽 `common: true`；四级 637、六级 693，共 1,330 个 | 通过 |
+| 菜单切换 | 主菜单切换单词/算术与各自难度，默认与非法值回退、localStorage 持久化 | 通过 |
+| 数学答题 | 算术·高中进入比赛，穿过问号箱弹出 `MATH CHALLENGE` 四选题，答对后获得道具 | 通过 |
+| 单词答题 | 切回单词·六级，弹出 `WORD CHALLENGE`；抽到常用词 `jury` 并校验四个选项 | 通过 |
+| 双人答题 | 左右半屏各自弹题，`#word-quiz` / `#word-quiz-p2` 同时显示且不重叠 | 通过（`quiz-modes-test.mjs`） |
+| 720p 首页 | 1280×720 下知识挑战设置与 footer 不重叠：`contentBottom=646 < footerTop=677`；1440×900 时 841 < 851 | 通过 |
+| 回归 | `npm test` 65 项通过；`npm run test:browser` 12 项中 7 项通过、5 项 Chrome 用例因未安装 Chrome 跳过、0 失败 | 通过 |
+| 构建 | `npm run build` 生成 `dist/play.html`，约 9.5 MB；内联全部题库，无网络请求 | 通过 |
+
+新增测试文件：`tests/unit/quizModes.test.js`（8 项）、`tests/e2e/quiz-modes.test.js`（1 项）。实机截图：[主菜单选择](screenshots/quiz-menu.png)、[单词挑战](screenshots/word-quiz.png)、[算术挑战](screenshots/math-quiz.png)、[双人答题](screenshots/duo-math-quiz.png)。
+
+说明：`npm run test:browser` 在本机 PowerShell 中因 Vite 的 chunk 体积警告写入 stderr 会显示 `exit code: 1`，但测试运行器结果为 `tests 12 / pass 7 / fail 0 / skipped 5`，构建产物已生成；不是测试失败。

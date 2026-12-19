@@ -2,6 +2,7 @@ import { LAPS } from '../config.js';
 import { clamp } from '../core/math.js';
 import { ACTION_LABELS, keyLabel, PLAYERS, PLAYER_NAMES } from '../core/keymap.js';
 import { ITEM_DEFS, ITEM_IDS, ITEM_STRENGTH } from '../items/items.js';
+import { normalizeQuizSubject } from '../modes/quiz/options.js';
 import { STATE } from '../race/Race.js';
 import { COURSES, Track } from '../track/Track.js';
 import { boostLevel } from '../vehicles/physics.js';
@@ -115,18 +116,11 @@ export class UI {
     this.settings = settings;
     this.settings.itemsDisabled ??= {};
     this.settings.itemStrength ??= {};
-    this.wordQuizBox = byId('word-quiz');
-    this.quizWord = byId('quiz-word');
-    this.quizPhonetic = byId('quiz-phonetic');
-    this.quizOptions = byId('quiz-options');
-    this.quizTimerFill = byId('quiz-timer-fill');
-    this.quizNote = byId('quiz-note');
-    this.quizTimer = null;
-    this.quizDeadline = 0;
-    this.quizSeconds = 10;
-    this.quizQuestion = null;
-    this.quizOnAnswer = null;
-    this.quizToken = 0;
+    this.quizPanels = [
+      this.createQuizPanel(byId('word-quiz'), 0),
+      this.createQuizPanel(byId('word-quiz-p2'), 1),
+    ];
+    this.quizQuestions = [null, null];
     this.updateWordMode();
     document.addEventListener('click', (event) => {
       const bind = event.target.closest('[data-bind]');
@@ -175,18 +169,28 @@ export class UI {
       this.updateSettings();
       applySettings('items');
     });
-    this.quizOptions.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-quiz-index]');
-      if (!button || !this.quizOnAnswer) return;
-      this.chooseQuiz(Number(button.dataset.quizIndex));
-    });
+    for (const panel of this.quizPanels) {
+      panel.options.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-quiz-index]');
+        if (!button || !panel.onAnswer) return;
+        this.chooseQuiz(panel.slot, Number(button.dataset.quizIndex));
+      });
+    }
     document.addEventListener('keydown', (event) => {
-      if (!this.quizOnAnswer) return;
-      const index = Number(event.key) - 1;
-      if (index >= 0 && index < 4) {
-        event.preventDefault();
-        this.chooseQuiz(index);
+      const active = this.quizPanels.map((panel) => Boolean(panel.onAnswer));
+      if (!active[0] && !active[1]) return;
+      let slot = null;
+      let index = -1;
+      if (/^Numpad[1-4]$/.test(event.code)) {
+        slot = 1;
+        index = Number(event.code.slice(-1)) - 1;
+      } else if (/^Digit[1-4]$/.test(event.code)) {
+        index = Number(event.code.slice(-1)) - 1;
+        slot = active[0] ? 0 : (active[1] ? 1 : null);
       }
+      if (slot === null || index < 0) return;
+      event.preventDefault();
+      this.chooseQuiz(slot, index);
     });
     this.setTrack(track);
     if (keymap) this.setKeymap(keymap);
@@ -199,23 +203,66 @@ export class UI {
 
   updateWordMode() {
     const enabled = Boolean(this.settings.wordQuiz);
+    const subject = normalizeQuizSubject(this.settings.quizSubject, 'word');
     const button = document.querySelector('[data-action="toggle-word"]');
     if (!button) return;
     button.setAttribute('aria-pressed', String(enabled));
     const state = button.querySelector('.word-toggle-state');
     if (state) state.textContent = enabled ? '开启' : '关闭';
+    for (const item of document.querySelectorAll('[data-quiz-subject]')) {
+      item.setAttribute('aria-pressed', String(item.dataset.quizSubject === subject));
+    }
+    for (const item of document.querySelectorAll('[data-quiz-word-level]')) {
+      item.setAttribute('aria-pressed', String(Number(item.dataset.quizWordLevel) === Number(this.settings.wordLevel)));
+    }
+    for (const item of document.querySelectorAll('[data-quiz-math-level]')) {
+      item.setAttribute('aria-pressed', String(item.dataset.quizMathLevel === this.settings.mathLevel));
+    }
+    for (const group of document.querySelectorAll('[data-quiz-levels]')) {
+      group.hidden = group.dataset.quizLevels !== subject;
+    }
+  }
+
+  createQuizPanel(root, slot) {
+    return {
+      root,
+      slot,
+      eyebrow: root.querySelector('.quiz-eyebrow'),
+      word: root.querySelector('.quiz-word'),
+      phonetic: root.querySelector('.quiz-phonetic'),
+      prompt: root.querySelector('.quiz-prompt'),
+      options: root.querySelector('.quiz-options'),
+      timerFill: root.querySelector('.quiz-timer-fill'),
+      note: root.querySelector('.quiz-note'),
+      timer: null,
+      deadline: 0,
+      seconds: 10,
+      question: null,
+      onAnswer: null,
+      token: 0,
+    };
   }
 
   showWordQuiz({ question, slot = 0, onAnswer = () => {}, seconds = 10 }) {
-    this.hideWordQuiz();
-    if (!this.wordQuizBox || !this.quizOptions) return;
-    this.quizQuestion = question;
-    this.quizSeconds = seconds;
-    this.quizDeadline = performance.now() + seconds * 1000;
-    this.quizOnAnswer = onAnswer;
-    this.quizWord.textContent = question.word;
-    this.quizPhonetic.textContent = [question.phonetic, question.pos].filter(Boolean).join('  ·  ');
-    this.quizOptions.replaceChildren();
+    const panel = this.quizPanels[slot];
+    if (!panel?.root || !panel.options) return;
+    this.hideWordQuiz(slot);
+    panel.question = question;
+    panel.seconds = seconds;
+    panel.deadline = performance.now() + seconds * 1000;
+    panel.onAnswer = onAnswer;
+    this.quizQuestions[slot] = question;
+    const title = question.title ?? question.word ?? '';
+    const kindClass = question.displayKind === 'calc' ? ' is-calc' : question.displayKind === 'text' ? ' is-text' : '';
+    const longClass = title.length > 18 ? ' is-long' : '';
+    if (panel.eyebrow) panel.eyebrow.textContent = question.eyebrow ?? 'WORD CHALLENGE';
+    panel.word.className = 'quiz-word' + kindClass + longClass;
+    panel.word.textContent = title;
+    const subtitle = question.subtitle ?? [question.phonetic, question.pos].filter(Boolean).join('  ·  ');
+    panel.phonetic.textContent = subtitle;
+    panel.phonetic.hidden = !subtitle;
+    if (panel.prompt) panel.prompt.textContent = question.prompt ?? '选出正确的答案，答对才获得道具。';
+    panel.options.replaceChildren();
     question.options.forEach((text, index) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -224,59 +271,73 @@ export class UI {
       const mark = document.createElement('b');
       mark.textContent = String(index + 1);
       button.append(mark, document.createTextNode(text));
-      this.quizOptions.append(button);
+      panel.options.append(button);
     });
-    const who = document.body.dataset.mode === 'duo' ? (slot === 0 ? '玩家一' : '玩家二') : '';
-    this.quizNote.textContent = `${who}${who ? ' · ' : ''}10 秒内作答 · 答错或超时没有道具`;
-    this.quizTimerFill.style.width = '100%';
-    this.wordQuizBox.hidden = false;
-    this.quizTimer = setInterval(() => this.tickQuizTimer(), 100);
+    const duo = document.body.dataset.mode === 'duo';
+    const who = duo ? (slot === 0 ? '玩家一' : '玩家二') : '';
+    const keys = duo ? (slot === 0 ? '1–4' : '小键盘 1–4') : '1–4';
+    panel.note.textContent = `${who}${who ? ' · ' : ''}${keys} 作答 · ${seconds} 秒内答对才有道具`;
+    panel.timerFill.style.width = '100%';
+    panel.root.hidden = false;
+    panel.timer = setInterval(() => this.tickQuizTimer(slot), 100);
   }
 
-  tickQuizTimer() {
-    if (!this.quizOnAnswer) return;
-    const ratio = Math.max(0, (this.quizDeadline - performance.now()) / (this.quizSeconds * 1000));
-    this.quizTimerFill.style.width = (ratio * 100).toFixed(1) + '%';
-    if (ratio <= 0) this.finishQuiz(null);
+  tickQuizTimer(slot) {
+    const panel = this.quizPanels[slot];
+    if (!panel?.onAnswer) return;
+    const ratio = Math.max(0, (panel.deadline - performance.now()) / (panel.seconds * 1000));
+    panel.timerFill.style.width = (ratio * 100).toFixed(1) + '%';
+    if (ratio <= 0) this.finishQuiz(slot, null);
   }
 
-  chooseQuiz(index) {
-    if (!this.quizOnAnswer) return;
-    const correct = index === this.quizQuestion?.answer;
-    this.finishQuiz(correct ? index : -1);
+  chooseQuiz(slot, index) {
+    const panel = this.quizPanels[slot];
+    if (!panel?.onAnswer) return;
+    const correct = index === panel.question?.answer;
+    this.finishQuiz(slot, correct ? index : -1);
   }
 
-  finishQuiz(selected) {
-    if (!this.quizOnAnswer) return;
-    const callback = this.quizOnAnswer;
-    this.quizOnAnswer = null;
-    clearInterval(this.quizTimer);
-    this.quizTimer = null;
+  finishQuiz(slot, selected) {
+    const panel = this.quizPanels[slot];
+    if (!panel?.onAnswer) return;
+    const callback = panel.onAnswer;
+    panel.onAnswer = null;
+    clearInterval(panel.timer);
+    panel.timer = null;
     const correct = selected !== null && selected >= 0;
-    const buttons = [...this.quizOptions.querySelectorAll('.quiz-option')];
+    const buttons = [...panel.options.querySelectorAll('.quiz-option')];
     buttons.forEach((button, index) => {
       button.disabled = true;
-      if (index === this.quizQuestion?.answer) button.classList.add('correct');
+      if (index === panel.question?.answer) button.classList.add('correct');
       if (index === selected && !correct) button.classList.add('wrong');
     });
-    this.quizNote.textContent = correct ? '回答正确 · 获得道具' : '回答错误 / 超时 · 没有道具';
-    const token = ++this.quizToken;
+    const base = correct ? '回答正确 · 获得道具' : '回答错误 / 超时 · 没有道具';
+    const explanation = panel.question?.explanation ?? '';
+    panel.note.textContent = explanation ? `${base} · ${explanation}` : base;
+    const token = ++panel.token;
     window.setTimeout(() => {
-      if (token !== this.quizToken) return;
-      this.hideWordQuiz();
+      if (token !== panel.token) return;
+      this.hideWordQuiz(slot);
       callback(correct);
     }, 620);
   }
 
-  hideWordQuiz() {
-    if (!this.wordQuizBox) return;
-    this.quizToken++;
-    clearInterval(this.quizTimer);
-    this.quizTimer = null;
-    this.quizOnAnswer = null;
-    this.wordQuizBox.hidden = true;
-    if (this.quizOptions) this.quizOptions.replaceChildren();
-    if (this.quizTimerFill) this.quizTimerFill.style.width = '100%';
+  hideWordQuiz(slot) {
+    if (slot === undefined) {
+      this.quizPanels.forEach((panel) => this.hideWordQuiz(panel.slot));
+      return;
+    }
+    const panel = this.quizPanels[slot];
+    if (!panel?.root) return;
+    panel.token++;
+    clearInterval(panel.timer);
+    panel.timer = null;
+    panel.onAnswer = null;
+    panel.question = null;
+    this.quizQuestions[slot] = null;
+    panel.root.hidden = true;
+    if (panel.options) panel.options.replaceChildren();
+    if (panel.timerFill) panel.timerFill.style.width = '100%';
   }
 
   setTrack(track) {

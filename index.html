@@ -40,11 +40,35 @@
             <button class="mode-button" type="button" data-action="mode-solo" aria-pressed="true">单人竞速</button>
             <button class="mode-button" type="button" data-action="mode-duo" aria-pressed="false">本地双人</button>
           </div>
-          <button class="word-toggle" type="button" data-action="toggle-word" aria-pressed="false">
-            <span class="word-toggle-mark" aria-hidden="true">?</span>
-            <span><strong>单词挑战</strong><small>吃道具前答对四六级单词</small></span>
-            <span class="word-toggle-state">关闭</span>
-          </button>
+          <div class="quiz-setup">
+            <button class="word-toggle" type="button" data-action="toggle-word" aria-pressed="false">
+              <span class="word-toggle-mark" aria-hidden="true">?</span>
+              <span><strong>知识挑战</strong><small>吃道具前答题 · 答对才有道具</small></span>
+              <span class="word-toggle-state">关闭</span>
+            </button>
+            <div class="quiz-picks" id="quiz-picks">
+              <div class="quiz-pick">
+                <span class="quiz-pick-label">学科</span>
+                <div class="quiz-segment" role="group" aria-label="答题学科">
+                  <button type="button" data-action="quiz-subject-word" data-quiz-subject="word" aria-pressed="true">单词</button>
+                  <button type="button" data-action="quiz-subject-math" data-quiz-subject="math" aria-pressed="false">算术</button>
+                </div>
+              </div>
+              <div class="quiz-pick">
+                <span class="quiz-pick-label">难度</span>
+                <div class="quiz-levels" data-quiz-levels="word" role="group" aria-label="单词难度">
+                  <button type="button" data-action="quiz-word-level-4" data-quiz-word-level="4" aria-pressed="true">四级</button>
+                  <button type="button" data-action="quiz-word-level-6" data-quiz-word-level="6" aria-pressed="false">六级</button>
+                </div>
+                <div class="quiz-levels" data-quiz-levels="math" role="group" aria-label="算术难度" hidden>
+                  <button type="button" data-action="quiz-math-level-primary" data-quiz-math-level="primary" aria-pressed="true">小学</button>
+                  <button type="button" data-action="quiz-math-level-middle" data-quiz-math-level="middle" aria-pressed="false">初中</button>
+                  <button type="button" data-action="quiz-math-level-high" data-quiz-math-level="high" aria-pressed="false">高中</button>
+                  <button type="button" data-action="quiz-math-level-university" data-quiz-math-level="university" aria-pressed="false">大学</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="menu-actions">
             <button class="button primary" type="button" data-action="start">开始比赛 <b aria-hidden="true">↗</b></button>
             <div class="secondary-actions">
@@ -146,15 +170,27 @@
         </div>
       </section>
 
-      <section class="word-quiz" id="word-quiz" aria-label="单词挑战" hidden>
+      <section class="word-quiz" id="word-quiz" data-slot="0" aria-label="玩家一知识挑战" hidden>
         <div class="word-quiz-card">
-          <p class="eyebrow">WORD CHALLENGE</p>
-          <div class="word-quiz-timer" aria-hidden="true"><i id="quiz-timer-fill"></i></div>
-          <h2 id="quiz-word">word</h2>
+          <p class="eyebrow"><span class="quiz-eyebrow">WORD CHALLENGE</span> <span class="quiz-player">P1</span></p>
+          <div class="word-quiz-timer" aria-hidden="true"><i id="quiz-timer-fill" class="quiz-timer-fill"></i></div>
+          <h2 id="quiz-word" class="quiz-word">word</h2>
           <p class="quiz-phonetic" id="quiz-phonetic"></p>
-          <p class="quiz-prompt">选出正确的中文释义，答对才获得道具。</p>
-          <div class="quiz-options" id="quiz-options" role="group" aria-label="中文释义选项"></div>
+          <p class="quiz-prompt">选出正确的答案，答对才获得道具。</p>
+          <div class="quiz-options" id="quiz-options" role="group" aria-label="玩家一答案选项"></div>
           <p class="quiz-note" id="quiz-note">10 秒内作答 · 答错或超时没有道具</p>
+        </div>
+      </section>
+
+      <section class="word-quiz" id="word-quiz-p2" data-slot="1" aria-label="玩家二知识挑战" hidden>
+        <div class="word-quiz-card">
+          <p class="eyebrow"><span class="quiz-eyebrow">WORD CHALLENGE</span> <span class="quiz-player">P2</span></p>
+          <div class="word-quiz-timer" aria-hidden="true"><i id="quiz-timer-fill-p2" class="quiz-timer-fill"></i></div>
+          <h2 id="quiz-word-p2" class="quiz-word">word</h2>
+          <p class="quiz-phonetic" id="quiz-phonetic-p2"></p>
+          <p class="quiz-prompt">选出正确的答案，答对才获得道具。</p>
+          <div class="quiz-options" id="quiz-options-p2" role="group" aria-label="玩家二答案选项"></div>
+          <p class="quiz-note" id="quiz-note-p2">10 秒内作答 · 答错或超时没有道具</p>
         </div>
       </section>
 

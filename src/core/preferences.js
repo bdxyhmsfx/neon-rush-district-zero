@@ -2,6 +2,7 @@ import { DEFAULT_SETTINGS, QUALITY } from '../config.js';
 import { clamp } from './math.js';
 import { sanitizeKeymap } from './keymap.js';
 import { normalizeItemSettings } from '../items/items.js';
+import { normalizeQuizSubject, normalizeWordLevel, normalizeMathLevel } from '../modes/quiz/options.js';
 
 const SETTINGS_KEY = 'neon-rush.settings.v1';
 const RECORD_KEY = 'neon-rush.record.v1';
@@ -29,6 +30,9 @@ export function loadSettings() {
   for (const key of ['bloom', 'shake', 'muted', 'wordQuiz']) {
     if (typeof stored[key] === 'boolean') settings[key] = stored[key];
   }
+  settings.quizSubject = normalizeQuizSubject(stored.quizSubject, settings.quizSubject);
+  settings.wordLevel = normalizeWordLevel(stored.wordLevel, settings.wordLevel);
+  settings.mathLevel = normalizeMathLevel(stored.mathLevel, settings.mathLevel);
   if (Object.hasOwn(QUALITY, stored.quality)) settings.quality = stored.quality;
   const items = normalizeItemSettings(stored);
   settings.itemsEnabled = items.enabled;

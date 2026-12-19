@@ -2,10 +2,15 @@ import data from './words.cet46.json' with { type: 'json' };
 
 export const WORDS = data.words;
 export const WORD_COUNT = WORDS.length;
+export const COMMON_WORDS = WORDS.filter((entry) => entry.common === true);
+export const COMMON_COUNT = COMMON_WORDS.length;
 export const WORD_SOURCE = data.source;
+export const WORD_COMMON_SOURCE = 'hermitdave/FrequencyWords en_50k · Top 8000 · CC-BY-SA-4.0';
 
+// 题池只取常用词（en_50k 排名 ≤ 8000）；保留全量词表供后续扩展。
+const pool = COMMON_WORDS.length ? COMMON_WORDS : WORDS;
 const byLevel = new Map();
-for (const entry of WORDS) {
+for (const entry of pool) {
   if (!byLevel.has(entry.level)) byLevel.set(entry.level, []);
   byLevel.get(entry.level).push(entry);
 }
@@ -25,13 +30,14 @@ function shuffle(list, random) {
 // Distractors prefer the same level and part of speech, so "n. 法官"
 // does not sit next to "v. 取消" when a cleaner option exists.
 function poolFor(entry) {
-  const sameLevel = byLevel.get(entry.level) ?? WORDS;
+  const sameLevel = byLevel.get(entry.level) ?? pool;
   const samePos = sameLevel.filter((item) => item.pos === entry.pos);
   return samePos.length >= 8 ? samePos : sameLevel;
 }
 
 export function createQuestion(random = Math.random, { level = null, word = null } = {}) {
-  const source = level === null ? WORDS : (byLevel.get(level) ?? WORDS);
+  const wanted = level === null ? null : Number(level);
+  const source = wanted === null ? pool : (byLevel.get(wanted) ?? pool);
   const target = word
     ? (source.find((entry) => entry.word.toLowerCase() === String(word).toLowerCase()) ?? pick(source, random))
     : pick(source, random);
@@ -52,12 +58,23 @@ export function createQuestion(random = Math.random, { level = null, word = null
   while (options.length < 4) options.push('以上都不是');
 
   const shuffled = shuffle(options, random);
+  const levelName = target.level === 4 ? '四级' : target.level === 6 ? '六级' : '';
+  const levelCode = target.level === 4 ? 'CET-4' : target.level === 6 ? 'CET-6' : '';
   return {
+    subject: 'word',
     word: target.word,
+    title: target.word,
     phonetic: target.phonetic ?? '',
     pos: target.pos ?? '',
     level: target.level,
+    levelName,
+    levelCode,
+    subtitle: [target.phonetic, target.pos].filter(Boolean).join('  ·  '),
+    displayKind: 'word',
+    eyebrow: 'WORD CHALLENGE',
+    prompt: '选出正确的中文释义，答对才获得道具。',
     options: shuffled,
     answer: shuffled.indexOf(target.meaning),
+    explanation: `${target.word}：${target.meaning} · 常用词排名 #${target.frequencyRank ?? '—'}`,
   };
 }

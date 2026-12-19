@@ -10,7 +10,8 @@ import { Graphics } from './render/Graphics.js';
 import { Audio } from './audio/Audio.js';
 import { UI } from './ui/UI.js';
 import { COAST, boostLevel, resetMotion } from './vehicles/physics.js';
-import { createQuestion } from './modes/wordChallenge/questions.js';
+import { createQuizQuestion } from './modes/quiz/index.js';
+import { normalizeMathLevel, normalizeQuizSubject, normalizeWordLevel } from './modes/quiz/options.js';
 import { AIController, DEMO_PROFILE } from './vehicles/AIController.js';
 
 class Game {
@@ -54,7 +55,7 @@ class Game {
     this.chargeLevels = [0, 0];
     this.quizQueue = [];
     this.quizSlots = new Set();
-    this.activeQuiz = null;
+    this.activeQuizzes = new Map();
     this.raf = (now) => this.frame(now);
     this.ui.state(this.race, this.record);
     this.ui.setWordMode(this.settings.wordQuiz);
@@ -161,6 +162,21 @@ class Game {
         this.race.setWordQuiz(this.settings.wordQuiz);
         if (!this.settings.wordQuiz) this.cancelQuizzes();
         this.ui.updateWordMode();
+        this.dirty = true;
+        break;
+      case 'quiz-subject-word':
+      case 'quiz-subject-math':
+        this.setQuizSetting({ subject: action.slice('quiz-subject-'.length) });
+        break;
+      case 'quiz-word-level-4':
+      case 'quiz-word-level-6':
+        this.setQuizSetting({ subject: 'word', wordLevel: Number(action.slice('quiz-word-level-'.length)) });
+        break;
+      case 'quiz-math-level-primary':
+      case 'quiz-math-level-middle':
+      case 'quiz-math-level-high':
+      case 'quiz-math-level-university':
+        this.setQuizSetting({ subject: 'math', mathLevel: action.slice('quiz-math-level-'.length) });
         break;
       case 'reset-keys':
         this.keymap = resetKeymap(this.keymap, 'p1');
@@ -181,6 +197,23 @@ class Game {
     }
   }
 
+  setQuizSetting({ subject = null, wordLevel = null, mathLevel = null }) {
+    const nextSubject = normalizeQuizSubject(subject ?? this.settings.quizSubject, this.settings.quizSubject);
+    const nextWordLevel = normalizeWordLevel(wordLevel ?? this.settings.wordLevel, this.settings.wordLevel);
+    const nextMathLevel = normalizeMathLevel(mathLevel ?? this.settings.mathLevel, this.settings.mathLevel);
+    const changed = nextSubject !== this.settings.quizSubject || nextWordLevel !== this.settings.wordLevel
+      || nextMathLevel !== this.settings.mathLevel;
+    if (!changed) return;
+    // 难度/学科与正在进行的题目不一致时，作废旧题，避免用新设置回答旧题。
+    this.cancelQuizzes();
+    this.settings.quizSubject = nextSubject;
+    this.settings.wordLevel = nextWordLevel;
+    this.settings.mathLevel = nextMathLevel;
+    saveSettings(this.settings);
+    this.ui.updateWordMode();
+    this.dirty = true;
+  }
+
   togglePause() {
     if (this.input?.capturing) {
       this.input.capture = null;
@@ -198,18 +231,29 @@ class Game {
     return before !== this.race.state;
   }
 
-  showNextQuiz() {
-    if (this.activeQuiz) return;
+  showNextQuiz(slot = null) {
+    if (slot === null) {
+      for (let index = 0; index < this.race.humanCount; index++) this.showNextQuiz(index);
+      return;
+    }
+    if (this.activeQuizzes.has(slot)) return;
     while (this.quizQueue.length) {
-      const entry = this.quizQueue.shift();
-      const slot = this.slotOf(entry.kart);
+      const queueIndex = this.quizQueue.findIndex((entry) => this.slotOf(entry.kart) === slot);
+      if (queueIndex < 0) return;
+      const [entry] = this.quizQueue.splice(queueIndex, 1);
       if (!entry.kart.quiz || slot < 0 || this.race.state !== STATE.RACING) {
         if (entry.kart.quiz) this.race.resolveQuiz(entry.kart, false);
         continue;
       }
-      this.activeQuiz = entry;
+      this.activeQuizzes.set(slot, entry);
       this.quizSlots.add(slot);
-      const question = createQuestion(this.race.random);
+      const subject = this.settings.quizSubject;
+      entry.subject = subject;
+      const question = createQuizQuestion(this.race.random, {
+        subject,
+        wordLevel: this.settings.wordLevel,
+        mathLevel: this.settings.mathLevel,
+      });
       this.ui.showWordQuiz({
         question,
         slot,
@@ -221,26 +265,27 @@ class Game {
   }
 
   answerQuiz(entry, correct) {
-    if (this.activeQuiz !== entry) return;
-    this.activeQuiz = null;
     const slot = this.slotOf(entry.kart);
+    if (this.activeQuizzes.get(slot) !== entry) return;
+    this.activeQuizzes.delete(slot);
     this.quizSlots.delete(slot);
     const item = this.race.resolveQuiz(entry.kart, correct);
+    const prefix = entry.subject === 'math' ? 'MATH' : 'WORD';
     if (correct) {
-      this.ui.announce('WORD CLEAR', '答对 · 获得道具', 0.9, slot);
+      this.ui.announce(prefix + ' CLEAR', '答对 · 获得道具', 0.9, slot);
     } else {
-      this.ui.announce('WORD MISS', item ? '答错 · 保留原道具' : '答错 · 没有道具', 0.9, slot);
+      this.ui.announce(prefix + ' MISS', item ? '答错 · 保留原道具' : '答错 · 没有道具', 0.9, slot);
     }
-    this.showNextQuiz();
+    this.showNextQuiz(slot);
   }
 
   cancelQuizzes() {
-    const active = this.activeQuiz;
-    this.activeQuiz = null;
+    const active = [...this.activeQuizzes.values()];
+    this.activeQuizzes.clear();
     this.quizQueue = [];
     this.quizSlots.clear();
     this.ui?.hideWordQuiz();
-    if (active?.kart?.quiz) this.race.resolveQuiz(active.kart, false);
+    for (const entry of active) if (entry.kart?.quiz) this.race.resolveQuiz(entry.kart, false);
   }
 
   slotOf(kart) {
@@ -292,7 +337,7 @@ class Game {
         break;
       case 'itemQuiz':
         this.quizQueue.push(value);
-        this.showNextQuiz();
+        this.showNextQuiz(this.slotOf(value.kart));
         break;
       case 'itemPickup': {
         const slot = this.slotOf(value.kart);
@@ -452,18 +497,21 @@ try {
         kart.loc = race.track.project(kart.x, kart.z);
         race.updateItemBoxes(STEP);
         game.paint(0, 1);
-        return { active: Boolean(game.activeQuiz), quiz: Boolean(kart.quiz), box: box.id };
+        return { active: game.activeQuizzes.has(slot), quiz: Boolean(kart.quiz), box: box.id };
       },
-      answerWordQuiz(index) {
-        document.querySelectorAll('.quiz-option')[index]?.click();
+      answerWordQuiz(index, slot = 0) {
+        game.ui.chooseQuiz(slot, index);
       },
       wordQuizState() {
         return {
           enabled: Boolean(game.settings.wordQuiz),
-          active: Boolean(game.activeQuiz),
+          subject: game.settings.quizSubject,
+          wordLevel: game.settings.wordLevel,
+          mathLevel: game.settings.mathLevel,
+          active: game.activeQuizzes.size > 0,
           slots: [...game.quizSlots],
           items: game.race.players.map((kart) => kart.item),
-          question: game.activeQuiz ? game.ui.quizQuestion : null,
+          questions: game.ui.quizQuestions,
         };
       },
       live() { game.manual = false; },
