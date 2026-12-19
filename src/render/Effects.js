@@ -4,16 +4,19 @@ import { BOX } from './kit.js';
 
 const COLORS = {
   violet: new THREE.Color('#ba60ff'), blue: new THREE.Color('#68faff'),
-  dust: new THREE.Color('#a48c87'), spark: new THREE.Color('#ffc565'), white: new THREE.Color('#effbff'),
+  pink: new THREE.Color('#ff6aa8'), dust: new THREE.Color('#a48c87'),
+  spark: new THREE.Color('#ffc565'), white: new THREE.Color('#effbff'),
 };
 const PAPER_COLORS = {
   wallwatch: {
     blue: new THREE.Color('#ffc47c'), violet: new THREE.Color('#dbc4a5'),
-    dust: new THREE.Color('#baa284'), spark: new THREE.Color('#f2ab5d'), white: new THREE.Color('#ffedc2'),
+    pink: new THREE.Color('#f3a28e'), dust: new THREE.Color('#baa284'),
+    spark: new THREE.Color('#f2ab5d'), white: new THREE.Color('#ffedc2'),
   },
   pingfeng: {
     blue: new THREE.Color('#bce6b6'), violet: new THREE.Color('#fbdfae'),
-    dust: new THREE.Color('#b0aa81'), spark: new THREE.Color('#df9a65'), white: new THREE.Color('#fff4cf'),
+    pink: new THREE.Color('#f0a6ad'), dust: new THREE.Color('#b0aa81'),
+    spark: new THREE.Color('#df9a65'), white: new THREE.Color('#fff4cf'),
   },
 };
 const CAPACITY = 440;
@@ -80,8 +83,10 @@ export class Effects {
 
   burst(kart, type) {
     const celebrate = type === 'finish';
-    const color = celebrate || type === 'reset' || type === 'shield' ? this.colors.blue
-      : type === 'emp' ? this.colors.violet : this.colors.spark;
+    const color = celebrate || type === 'reset' || type === 'shield' || type === 'boost' || type === 'hook'
+      ? this.colors.blue
+      : type === 'emp' || type === 'chassis' ? this.colors.violet
+        : type === 'slow' ? this.colors.pink : this.colors.spark;
     const count = celebrate ? 72 : 23;
     for (let i = 0; i < count; i++) {
       const theta = this.random() * TAU;
@@ -99,23 +104,24 @@ export class Effects {
         if (kart.speed < 6) continue;
         const boosting = kart.boost > 0;
         const sliding = kart.drift;
-        if (!boosting && !sliding && kart.loc.onRoad && !kart.brake) continue;
-        const color = boosting ? this.colors.blue : sliding ? this.colors.violet
+        const handling = kart.handling > 0;
+        if (!boosting && !sliding && !handling && kart.loc.onRoad && !kart.brake) continue;
+        const color = boosting ? this.colors.blue : sliding || handling ? this.colors.violet
           : kart.brake ? this.colors.spark : this.colors.dust;
         const fx = Math.sin(kart.yaw);
         const fz = -Math.cos(kart.yaw);
         for (const side of [-1, 1]) {
-          const width = boosting ? 0.42 : 0.9;
+          const width = boosting ? 0.42 : handling ? 1.12 : 0.9;
           const x = kart.x - fx * 1.27 - fz * side * width;
           const z = kart.z - fz * 1.27 + fx * side * width;
           this.put(x, boosting ? 0.46 : 0.15, z,
             -fx * (boosting ? 12 : 3) + (this.random() - 0.5) * 2.3, 0.7 + this.random(),
             -fz * (boosting ? 12 : 3) + (this.random() - 0.5) * 2.3, 0.28 + this.random() * 0.28,
             color, boosting ? 0.19 : 0.104);
-          if (sliding || boosting) {
+          if (sliding || boosting || handling) {
             const trail = this.trailPool[this.trailCursor++ % TRAIL_CAPACITY];
             Object.assign(trail, { x, z, yaw: Math.atan2(kart.vx, -kart.vz), color,
-              length: kart.speed * 0.047, life: boosting ? 0.28 : 0.75 });
+              length: kart.speed * 0.047, life: boosting ? 0.28 : handling ? 0.44 : 0.75 });
           }
         }
       }

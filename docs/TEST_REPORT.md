@@ -117,3 +117,24 @@
 新增/调整测试：`tests/unit/items.test.js`、`tests/unit/wordQuiz.test.js`、`tests/e2e/item-integration.test.js`、`tests/e2e/quiz-modes.test.js`（新增“双人各自提示”用例）。截图：[单人拾取](screenshots/pickup-toast-solo.png)、[双人各自拾取](screenshots/pickup-toast-duo.png)、[答题答对提示](screenshots/pickup-toast-quiz.png)（1440×900，脚本在工作区 `analysis-tools/pickup-toast-shot.mjs`）。
 
 说明：全量 `npm run test:browser` 仍因 Vite chunk 体积警告写入 stderr 在 PowerShell 中显示 `exit code: 1`；实际 `node --test` 汇总为 `tests 13 / pass 8 / fail 0 / skipped 5`，`dist/play.html` 已生成。
+
+## 七种道具使用特效（2026-12-20 补充）
+
+环境：Windows x64、Node.js v24.18.0、Vite 8.0.8；Edge 159.0.4402.72（CDP，1440×900 截图）。Chrome 用例因本机未安装 Chrome 跳过。
+
+| 验收项 | 验证方式 | 结果 |
+|---|---|---|
+| 七种道具逐一有特效 | `item-fx.test.js` 在零号街区逐一触发 boost、slow、emp、mine、shield、chassis、hook，断言 `snapshot` 中对应状态、`casts` 与每辆车的 `rigs` | 通过 |
+| 特效归属正确 | 地雷放在投放者身后 1.5 m 生成冲击环；减速/电磁/钩索的环和连接光束落在 `result.target`；未命中时不误挂到其他车 | 通过 |
+| 双人适配 | P1 加速 + P2 护盾同时存在，`rigs[0].boost` 与 `rigs[1].shield` 各自为真；P1 布雷后 P2 从后方接近，地雷光柱与地环可见 | 通过 |
+| 答题模式适配 | 开启单词挑战、进入试驾并在问号箱答题，答对后 `useItem(0)` 触发 `boost=1` 与 `casts:["boost"]`，能看到蓝焰、答对提示和 HUD 倒计时 | 通过 |
+| 不改变玩法 | 既有 65 项单元测试（含道具物理、目标选择、计时）全过；`slow/emp/shield/chassis/hook` 的剩余时间仍完全由 `Race` 状态决定 | 通过 |
+| 不挡操作 | 无新增全屏 overlay、无输入拦截；触发时 `pointer-events` 不变；`clear()` 在切图、重开、回菜单与结算清理时重置所有网格和 cast | 通过 |
+| 全量浏览器回归 | `npm run test:browser`：14 项中 9 项通过、5 项 Chrome 用例跳过、0 失败；`item-fx` 用例约 31.8 s | 通过 |
+| 构建 | `npm run build` 生成 `dist/play.html`，9,531,556 字节（约 9.53 MB），离线单文件 | 通过 |
+
+新增/调整：`src/render/ItemFx.js`（重写，约 540 行）、`src/render/Effects.js`（紫色磁轨拖尾与配色）、`src/render/Graphics.js`（按地图传递纸艺/霓虹高度并每帧更新）、`src/main.js`（`itemUse`/`itemBlocked` 接入、特效音效与测试 API）、`tests/e2e/item-fx.test.js`（1 项，覆盖 7 道具 + 双人 + 答题）。说明见 [道具使用特效](ITEM_FX.md)。
+
+截图（1440×900，脚本为工作区 `analysis-tools/itemfx-shot.mjs`）：[脉冲加速](screenshots/itemfx-boost.png)、[双人 P1 加速 + P2 护盾](screenshots/itemfx-duo.png)、[电磁飞镖电笼](screenshots/itemfx-emp.png)、[双人地雷光柱](screenshots/itemfx-mine.png)、[答题后使用加速](screenshots/itemfx-quiz.png)。
+
+说明：`npm run test:browser` 在 PowerShell 中仍因 Vite chunk 体积警告写入 stderr 显示 `exit code: 1`；实际运行器汇总为 `tests 14 / pass 9 / fail 0 / skipped 5`，测试结束后构建产物已生成。

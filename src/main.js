@@ -309,6 +309,7 @@ class Game {
         this.input?.setPlayers(this.race.humanCount);
         if (value === STATE.COUNTDOWN || value === STATE.MENU) {
           this.graphics.effects.clear();
+          this.graphics.itemFx.clear();
           this.chargeLevels = [0, 0];
           document.body.dataset.boost = 'false';
         }
@@ -353,6 +354,7 @@ class Game {
         const result = value.result;
         if (result?.blocked) {
           const targetSlot = this.slotOf(result.target);
+          this.graphics.itemFx.trigger('block', result.target, result);
           this.audio.play('shield', 1, this.panOf(targetSlot));
           this.graphics.effects.burst(result.target, 'shield');
           if (targetSlot >= 0) {
@@ -361,11 +363,25 @@ class Game {
           }
           break;
         }
-        if (value.item === 'emp') {
+        this.graphics.itemFx.trigger(value.item, value.kart, result);
+        if (value.item === 'boost') {
+          this.audio.play('boost', 2, this.panOf(slot));
+          this.graphics.effects.burst(value.kart, 'boost');
+          if (slot >= 0) this.ui.announce('ITEM BOOST', '脉冲加速', 0.7, slot);
+        } else if (value.item === 'slow') {
+          this.audio.play('item', 1, this.panOf(slot));
+          const targetSlot = result?.target ? this.slotOf(result.target) : -1;
+          if (result?.target) this.graphics.effects.burst(result.target, 'slow');
+          if (targetSlot >= 0) {
+            this.graphics.jolt(targetSlot, 0.45);
+            this.ui.announce('SLOW PULSE', '干扰脉冲 · 减速', 0.8, targetSlot);
+          }
+        } else if (value.item === 'emp') {
           this.audio.play('emp', 1, this.panOf(slot));
           if (result?.target) {
             const targetSlot = this.slotOf(result.target);
             this.graphics.effects.burst(result.target, 'emp');
+            this.graphics.jolt(slot, 0.28);
             if (targetSlot >= 0) {
               this.graphics.jolt(targetSlot, 0.7);
               this.ui.announce('EMP LOCK', '电磁飞镖 · 禁漂', 0.9, targetSlot);
@@ -399,6 +415,7 @@ class Game {
       case 'itemBlocked':
         this.audio.play('shield', 1, this.panOf(this.slotOf(value.kart)));
         this.graphics.effects.burst(value.kart, 'shield');
+        this.graphics.itemFx.trigger('block', value.kart, null);
         break;
       case 'impact': {
         const slot = this.slotOf(value);
@@ -491,7 +508,20 @@ try {
     window.__raceTest = {
       freeze() { game.manual = true; },
       fixedRandom(value = 0) { game.race.random = () => value; },
-      useItem(slot = 0) { return game.race.useItem(game.race.players[slot]); },
+      useItem(slot = 0) {
+        const result = game.race.useItem(game.race.players[slot]);
+        game.paint(0, 1);
+        return Boolean(result);
+      },
+      giveItem(slot = 0, item = 'boost') {
+        const kart = game.race.players[slot];
+        if (!kart) return false;
+        kart.item = item;
+        kart.itemAge = 0;
+        game.paint(0, 1);
+        return true;
+      },
+      itemFx() { return game.graphics.itemFx.snapshot(); },
       wordQuizAt(row = 0, slot = 0) {
         const { race } = game;
         const kart = race.players[slot];

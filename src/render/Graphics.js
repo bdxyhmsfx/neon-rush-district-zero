@@ -119,7 +119,7 @@ export class Graphics {
     const Model = mapId === 'neon' ? KartModel : PaperKart;
     this.karts = race.karts.map((kart) => new Model(this.scene, kart.driver, kart.index, mapId));
     this.itemBoxes = new ItemBoxView(this.scene, race.itemBoxes);
-    this.itemFx = new ItemFx(this.scene, race.karts);
+    this.itemFx = new ItemFx(this.scene, race.karts, mapId);
     this.effects = new Effects(this.scene, mapId);
     // Scope the shadow pass to this course. A shared depth shader can otherwise
     // upload the previous map's last texture again after that map was disposed.
