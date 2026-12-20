@@ -1,4 +1,5 @@
 import { LAPS } from '../config.js';
+import { bgmInfoForCourse } from '../audio/bgm.js';
 import { clamp } from '../core/math.js';
 import { ACTION_LABELS, keyLabel, PLAYERS, PLAYER_NAMES } from '../core/keymap.js';
 import { ITEM_DEFS, ITEM_IDS, ITEM_STRENGTH } from '../items/items.js';
@@ -126,6 +127,17 @@ export class UI {
     ];
     this.quizQuestions = [null, null];
     this.updateWordMode();
+    // Dialogs are modal; clicks on the backdrop target the dialog itself. Close
+    // only for pointer positions outside the panel so padding clicks cannot dismiss it.
+    for (const dialog of [this.help, this.settingsDialog]) {
+      dialog.addEventListener('click', (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const outside = event.clientX < rect.left || event.clientX > rect.right
+          || event.clientY < rect.top || event.clientY > rect.bottom;
+        if (outside) dialog.close();
+      });
+    }
     document.addEventListener('click', (event) => {
       const bind = event.target.closest('[data-bind]');
       if (bind) {
@@ -140,7 +152,7 @@ export class UI {
       const button = event.target.closest('[data-action]');
       if (button) action(button.dataset.action);
     });
-    for (const name of ['volume', 'effects', 'quality', 'bloom', 'shake']) {
+    for (const name of ['volume', 'effects', 'musicVolume', 'quality', 'bloom', 'shake', 'music']) {
       const element = byId(name);
       element.addEventListener('input', () => {
         if (element.type === 'range') settings[name] = Number(element.value) / 100;
@@ -368,11 +380,15 @@ export class UI {
   }
 
   updateSettings() {
-    for (const name of ['volume', 'effects']) {
+    for (const name of ['volume', 'effects', 'musicVolume']) {
       const level = Math.round(this.settings[name] * 100);
       byId(name).value = level;
       byId(name + '-number').value = level + '%';
     }
+    byId('music').checked = this.settings.music !== false;
+    const bgm = bgmInfoForCourse(this.track.course.id);
+    const credit = byId('music-credit');
+    if (credit) credit.textContent = bgm ? '当前：' + bgm.artist + ' — ' + bgm.title : '';
     byId('quality').value = this.settings.quality;
     byId('bloom').checked = this.settings.bloom;
     byId('bloom').disabled = this.settings.quality === 'low' || this.track.course.id === 'pingfeng';
@@ -390,7 +406,7 @@ export class UI {
       toggle.closest('.item-setting').classList.toggle('is-off', !enabled || !this.settings.itemsEnabled);
     }
     for (const button of document.querySelectorAll('.mute')) {
-      button.textContent = this.settings.muted ? '音效关闭' : '音效开启';
+      button.textContent = this.settings.muted ? '声音关闭' : '声音开启';
       button.setAttribute('aria-pressed', String(!this.settings.muted));
     }
     this.updateWordMode();

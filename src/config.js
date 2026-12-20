@@ -38,7 +38,7 @@ export const DRIVERS = [
     ai: { top: 26, grip: 12, brake: 9, look: 0.44, lane: 0.1, pass: 1.1, drift: 0 } },
 ];
 
-export const DEFAULT_SETTINGS = { volume: 0.72, effects: 0.7, quality: 'medium', bloom: true, shake: true, muted: false, itemsEnabled: true, itemsDisabled: {}, itemStrength: {}, wordQuiz: false, ...DEFAULT_QUIZ_SETTINGS };
+export const DEFAULT_SETTINGS = { volume: 0.72, effects: 0.7, musicVolume: 0.55, music: true, quality: 'medium', bloom: true, shake: true, muted: false, itemsEnabled: true, itemsDisabled: {}, itemStrength: {}, wordQuiz: false, ...DEFAULT_QUIZ_SETTINGS };
 export const QUALITY = {
   low: { ratio: 0.57, cap: 0.88, shadow: 0, particles: 130, bloomScale: 0.48, distance: 330 },
   medium: { ratio: 0.88, cap: 1.25, shadow: 512, particles: 260, bloomScale: 0.57, distance: 470 },

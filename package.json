@@ -9,7 +9,7 @@
     "build": "vite build && node scripts/standalone.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/unit/*.test.js",
-    "test:browser": "npm run build && vite build --mode e2e --outDir dist-test && node scripts/standalone.mjs dist-test && node --test tests/e2e/*.test.js"
+    "test:browser": "npm run build && vite build --mode e2e --outDir dist-test && node scripts/standalone.mjs dist-test && node --test --test-concurrency=3 tests/e2e/*.test.js"
   },
   "dependencies": {
     "three": "file:vendor/three"

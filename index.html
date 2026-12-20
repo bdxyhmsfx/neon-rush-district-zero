@@ -15,7 +15,7 @@
         <header class="masthead">
           <span class="district-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           <span id="map-brand">DISTRICT ZERO GP</span>
-          <button class="icon-button mute" type="button" data-action="mute">音效开启</button>
+          <button class="icon-button mute" type="button" data-action="mute">声音开启</button>
         </header>
         <div class="home-content">
           <p class="event-name"><span aria-hidden="true"></span><b id="map-event">零号街区环线</b></p>
@@ -173,7 +173,7 @@
             <button class="button outlined" type="button" data-action="help">操作说明</button>
             <button class="button outlined" type="button" data-action="settings">游戏设置</button>
           </div>
-          <button class="button subtle mute" type="button" data-action="mute">音效开启</button>
+          <button class="button subtle mute" type="button" data-action="mute">声音开启</button>
           <button class="button subtle" type="button" data-action="menu">返回主菜单</button>
         </div>
       </section>
@@ -227,34 +227,41 @@
 
       <dialog id="help-dialog" class="overlay-card info-dialog" aria-labelledby="help-title">
         <form method="dialog"><button class="close" aria-label="关闭">×</button></form>
-        <p class="eyebrow">DRIVER GUIDE</p><h2 id="help-title">操作说明</h2>
-        <dl class="controls-list">
-          <div><dt>玩家一 · 加速 / 刹车</dt><dd><kbd>W</kbd> / <kbd>S</kbd></dd></div>
-          <div><dt>玩家一 · 转向 / 漂移</dt><dd><kbd>A</kbd> <kbd>D</kbd> / <kbd>Space</kbd></dd></div>
-          <div><dt>玩家二 · 加速 / 刹车</dt><dd><kbd>↑</kbd> / <kbd>↓</kbd></dd></div>
-          <div><dt>玩家二 · 转向 / 漂移</dt><dd><kbd>←</kbd> <kbd>→</kbd> / <kbd>右 Shift</kbd></dd></div>
-          <div><dt>复位</dt><dd>玩家一 <kbd>R</kbd> · 玩家二 <kbd>/</kbd></dd></div>
-          <div><dt>暂停 · 静音</dt><dd><kbd>Esc</kbd> / <kbd>M</kbd></dd></div>
-        </dl>
-        <p class="help-tip">在弯道中保持车速并按住漂移键和方向键。蓄能达到一级后松开漂移键，即可释放脉冲加速。穿过问号箱可获得一次加速或干扰。按道具键使用后可再次拾取。所有键位都可以在「游戏设置 → 键位设置」里重新绑定。</p>
+        <div class="dialog-scroll">
+          <p class="eyebrow">DRIVER GUIDE</p><h2 id="help-title">操作说明</h2>
+          <dl class="controls-list">
+            <div><dt>玩家一 · 加速 / 刹车</dt><dd><kbd>W</kbd> / <kbd>S</kbd></dd></div>
+            <div><dt>玩家一 · 转向 / 漂移</dt><dd><kbd>A</kbd> <kbd>D</kbd> / <kbd>Space</kbd></dd></div>
+            <div><dt>玩家二 · 加速 / 刹车</dt><dd><kbd>↑</kbd> / <kbd>↓</kbd></dd></div>
+            <div><dt>玩家二 · 转向 / 漂移</dt><dd><kbd>←</kbd> <kbd>→</kbd> / <kbd>右 Shift</kbd></dd></div>
+            <div><dt>复位</dt><dd>玩家一 <kbd>R</kbd> · 玩家二 <kbd>/</kbd></dd></div>
+            <div><dt>暂停 · 静音</dt><dd><kbd>Esc</kbd> / <kbd>M</kbd></dd></div>
+          </dl>
+          <p class="help-tip">在弯道中保持车速并按住漂移键和方向键。蓄能达到一级后松开漂移键，即可释放脉冲加速。穿过问号箱可获得一次加速或干扰。按道具键使用后可再次拾取。三张地图各有独立背景音乐，按 M 可一键静音，音量和开关在「游戏设置」里调整。所有键位都可以在「游戏设置 → 键位设置」里重新绑定。</p>
+        </div>
       </dialog>
 
       <dialog id="settings-dialog" class="overlay-card info-dialog" aria-labelledby="settings-title">
         <form method="dialog"><button class="close" aria-label="关闭">×</button></form>
-        <p class="eyebrow">RACE SETTINGS</p><h2 id="settings-title">游戏设置</h2>
-        <div class="settings-list">
-          <label><span>总音量 <output id="volume-number"></output></span><input type="range" min="0" max="100" id="volume"></label>
-          <label><span>音效音量 <output id="effects-number"></output></span><input type="range" min="0" max="100" id="effects"></label>
-          <label class="setting-row"><span>画质</span><select id="quality"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
-          <label class="setting-row"><span>霓虹辉光</span><input id="bloom" type="checkbox"></label>
-          <label class="setting-row"><span>碰撞镜头震动</span><input id="shake" type="checkbox"></label>
-          <label class="setting-row"><span>道具系统</span><input id="items-enabled" type="checkbox"></label>
-          <div id="item-settings" class="item-settings"></div>
+        <div class="dialog-scroll">
+          <p class="eyebrow">RACE SETTINGS</p><h2 id="settings-title">游戏设置</h2>
+          <div class="settings-list">
+            <label><span>总音量 <output id="volume-number"></output></span><input type="range" min="0" max="100" id="volume"></label>
+            <label><span>音效音量 <output id="effects-number"></output></span><input type="range" min="0" max="100" id="effects"></label>
+            <label><span>音乐音量 <output id="musicVolume-number"></output></span><input type="range" min="0" max="100" id="musicVolume"></label>
+            <label class="setting-row"><span>背景音乐</span><input id="music" type="checkbox"></label>
+            <p class="music-credit" id="music-credit"></p>
+            <label class="setting-row"><span>画质</span><select id="quality"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
+            <label class="setting-row"><span>霓虹辉光</span><input id="bloom" type="checkbox"></label>
+            <label class="setting-row"><span>碰撞镜头震动</span><input id="shake" type="checkbox"></label>
+            <label class="setting-row"><span>道具系统</span><input id="items-enabled" type="checkbox"></label>
+            <div id="item-settings" class="item-settings"></div>
+          </div>
+          <p class="eyebrow keymap-eyebrow">KEY BINDINGS</p>
+          <div class="keymap-grid" id="keymap-grid"></div>
+          <p class="keymap-hint" id="keymap-hint" aria-live="polite">点击按键后，按下新的键位。Esc 取消。</p>
+          <button class="button outlined reset-keys" type="button" data-action="reset-keys">恢复默认键位</button>
         </div>
-        <p class="eyebrow keymap-eyebrow">KEY BINDINGS</p>
-        <div class="keymap-grid" id="keymap-grid"></div>
-        <p class="keymap-hint" id="keymap-hint" aria-live="polite">点击按键后，按下新的键位。Esc 取消。</p>
-        <button class="button outlined reset-keys" type="button" data-action="reset-keys">恢复默认键位</button>
       </dialog>
 
       <p id="campus-asset-warning" role="status" hidden>郁文楼模型加载失败，已显示原建筑。</p>

@@ -14,6 +14,16 @@
 
 [道具开发记录](docs/ITEM_ISSUE.md) · [五道具开发提示词](docs/FIVE_ITEMS_PROMPT.md)
 
+## 三图背景音乐
+
+三张地图各有一首循环 BGM：纸艺巨城是《Call of Silence (Clear Sky Remix)》，零号街区是《I Really Want to Stay at Your House》，屏峰环线是《City of Tears》。切换地图会自动换曲，第一次点击菜单后开始播放；按 `M` 或设置中的“背景音乐”可静音/关闭，设置里还能单独调节音乐音量并查看当前曲目署名。比赛暂停或标签页切到后台时音乐也会暂停。三首曲子以 96 kbps MP3 内联进单文件，离线包约 20.8 MB。
+
+曲目来源、转码响度、播放规则、测试与版权说明见 [三图背景音乐](docs/BGM.md)。
+
+![设置中的音乐音量、背景音乐开关与当前曲目署名](docs/screenshots/bgm-settings.png)
+
+设置面板内容较长时在面板内部滚动，右上角的关闭按钮始终可见；点击面板外的遮罩或按 `Esc` 也可以关闭。键位录制状态下第一次 `Esc` 只取消录制，再按一次关闭面板。
+
 ## 开始游戏
 
 从 GitHub 打开 [docs/play.html](docs/play.html)，选择 Download raw file 下载单文件。在 Windows 上用支持 WebGL 2 的浏览器打开 `docs/play.html` 即可离线试玩。运行 `npm install` 和 `npm run build` 可从源码重新生成 `dist/play.html`。
@@ -133,7 +143,7 @@ npm run preview
 | `src/vehicles/` | 车辆运动、漂移奖励和规则驱动对手 |
 | `src/render/` | Three.js 城市、赛道、赛车、摄像机、粒子和后期 |
 | `src/ui/`、`src/styles/` | 小地图、界面状态及赛博朋克界面样式 |
-| `src/audio/` | Web Audio 原创引擎声和电子提示音 |
+| `src/audio/` | Web Audio 原创引擎声和电子提示音；三张地图的 BGM 播放器、曲目与内联音频 |
 | `vendor/three/` | 随项目分发的 Three.js r180 和 MIT 许可 |
 | `tests/` | Node 单元测试和真实浏览器测试 |
 | `docs/` | 游戏设计、AI 开发记录、测试报告和实机画面 |
@@ -152,8 +162,11 @@ npm run test:browser
 - [AI 开发记录](docs/AI_DEVELOPMENT_LOG.md)
 - [本地双人模式](docs/DUO_MODE.md)
 - [知识挑战：单词 / 算术](docs/QUIZ_MODES.md)
+- [三图背景音乐](docs/BGM.md)
 - [测试报告](docs/TEST_REPORT.md)
 
 ## 原创性
 
 纸艺巨城的主题及视觉元素参考《进击的巨人》。三条赛道采用 Three.js 实时渲染。参考作品提供了第三人称卡丁车竞速和立体场景层次的创意参考。Three.js 按附带的 MIT 许可分发。 [Kâğıt Kart](https://github.com/BurakErdemci/kagit-kart)
+
+三首背景音乐为第三方版权曲目，仅用于课程展示与本地离线试玩；公开分发前请确认授权，详见 [三图背景音乐](docs/BGM.md)。

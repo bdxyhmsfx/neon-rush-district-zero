@@ -1,4 +1,4 @@
-# 《霓虹疾驰 · 零号街区》测试报告
+﻿# 《霓虹疾驰 · 零号街区》测试报告
 
 测试日期为 2026 年 12 月 6 日。环境为 Windows x64、Intel Core i7-13650HX、Node.js 24.22.3、Vite 8.0.8 和 Chrome 158.0.8127.108。Edge 安装版本为 158.0.4370.61。Chrome 使用 SwiftShader 软件渲染和 Chrome DevTools Protocol。
 
@@ -156,3 +156,49 @@
 | 构建与同步 | `npm run build` 生成 `dist/play.html` 9,531,714 字节；同步 `docs/play.html` 与工作区 USB 便携版 | 通过 |
 
 改动文件：`src/race/progress.js`、`tests/unit/racing.test.js`、`docs/GAME_DESIGN.md`、`docs/TEST_REPORT.md`。说明：极远距离跳跃、跨门抄近道仍不会计入；玩家在路肩外停留时排名按已验证距离逐帧更新，不再停留在上一扇门。
+
+## 三张地图背景音乐（2026-12-20 补充）
+
+环境：Windows x64、Node.js v24.18.0、Vite 8.0.8；Edge 159.0.4402.72（CDP，1440×900 与 1280×720）。Chrome 用例因本机未安装 Chrome 跳过。
+
+| 验收项 | 验证方式 | 结果 |
+|---|---|---|
+| 三图各一首曲目 | 单元测试检查 `wallwatch → Call of Silence (Clear Sky Remix)`、`neon → I Really Want to Stay at Your House`、`pingfeng → City of Tears`；E2E 依次点击地图按钮检查曲名、作者、时长与 `currentTime` 前进 | 通过（`bgm.test.js`） |
+| 首次手势解锁 | 打开菜单未点击时 `unlocked=false, paused=true`；第一次点击地图后 `unlocked=true, paused=false` | 通过 |
+| 切换地图自动换曲 | 依次切换纸艺巨城、零号街区、屏峰环线，当前曲目和标题同步变化，旧曲停止、新曲从头播放 | 通过 |
+| `M` 静音不中断 | 静音后 `muted=true`、`volume=0`、`paused=false`；等待 450 ms 后 `currentTime` 仍增长；再按一次恢复 0.396 | 通过 |
+| 音乐音量与开关 | 设置滑块由 55 调到 50 后音乐实际 `volume=0.36`；关闭“背景音乐”后 `paused=true, music=false`，再打开恢复；当前曲目署名显示正确 | 通过（E2E） |
+| 暂停/继续联动 | 开始比赛后 `Esc` 暂停，音乐 `paused=true`；再按 `Esc` 继续，音乐恢复播放 | 通过（E2E） |
+| 隐藏标签页 | `shouldPlayMusic({ hidden: true }) === false` 真值表 | 通过（单测） |
+| 设置持久化 | `musicVolume` 数值 clamp、`music` 布尔值在 `loadSettings()` 中保留；沿用 `neon-rush.settings.v1` | 通过（`bgm.test.js` 第 4 项） |
+| 小屏设置布局 | 1280×720：面板 top=16、bottom=704，clientH=684 / scrollH=1212；“音乐音量”和署名在首屏可见 | 通过 |
+| 回归 | `npm test` 73 项通过；`npm run test:browser` 15 项中 10 项通过、5 项 Chrome 用例跳过、0 失败（约 95 s） | 通过 |
+| 构建与离线包 | `npm run build`：`dist/play.html` 20,823,594 字节（约 20.8 MB）；三首 96 kbps MP3 经 `?inline` 内联，无网络请求 | 通过 |
+
+新增/调整：`src/audio/bgm.js`、`src/audio/bgmAssets.js`、`src/audio/tracks/`（三首转码 MP3）、`src/audio/Audio.js`、`src/config.js`、`src/core/preferences.js`、`src/ui/UI.js`、`src/main.js`、`index.html`、`src/styles/main.css`、`tests/unit/bgm.test.js`（4 项）、`tests/e2e/bgm.test.js`（1 项）、`tests/e2e/game.test.js`（静音按钮文案）；`package.json` 的 `test:browser` 改为 `--test-concurrency=3`，防止 8 个 SwiftShader 浏览器同时加载 20 MB 内联音频导致等待超时。说明见 [三图背景音乐](BGM.md)。
+
+截图（1440×900，脚本为工作区 `analysis-tools/bgm-shot.mjs`）：[设置中的音乐音量、背景音乐开关与当前曲目署名](screenshots/bgm-settings.png)。
+
+说明：`npm run test:browser` 本次完整执行退出码为 0（约 99 s）；Vite 仍提示单包体积超过 750 kB 的警告，实际 `node --test` 汇总为 `tests 15 / pass 10 / fail 0 / skipped 5`，`dist/play.html` 已生成。三首 BGM 为第三方版权曲目，未推送到公开仓库，公开分发前需确认授权。
+
+## 设置对话框无法关闭（2026-12-20 补充）
+
+**复现**：1440×900 打开设置时，`.info-dialog` 自身 `overflow: auto`，内容 `scrollH=1240 / clientH=864`；滚到道具与键位区域后 `scrollTop=376`，右上角 `.close` 被滚到视口上方 `top=-344..-310`，点击落空。点击遮罩不关闭；`Esc` 可以关闭；正在录制键位时第一次 `Esc` 只取消录制，需要再按一次。1280×720 同样可复现。
+
+**修复**：
+
+- 对话框内容包进 `.dialog-scroll`，`.info-dialog[open]` 改为纵向 flex、`overflow: hidden`，滚动只发生在内容区；`.close` 保留在对话框右上角，不随内容滚走。
+- `.info-dialog` 顶部留白 58 px，滚动内容在按钮下方裁剪，不遮挡第一行控件。
+- 点击面板外遮罩关闭：比较点击坐标与对话框 rect，只对真正落在面板外的点击生效，面板内 padding 点击不误关；`×` 原生 `form method="dialog"` 与 `Esc` 保持有效。
+
+| 验收项 | 验证方式 | 结果 |
+|---|---|---|
+| 滚动后关闭按钮仍可点 | 1280×720 滚到底：`scrollTop=384`、`close=[32,66,802,836]`，`elementFromPoint` 命中 `.close`；点击后 `open=false` | 通过（`settings-close.test.js`） |
+| 点击遮罩关闭 | 滚到底后点击面板外 (4,4)，`open=false` | 通过（`settings-close.test.js`） |
+| 面板内点击不误关 | 点击 dialog 左上内 2 px 处，`open` 仍为 `true` | 通过（`settings-close.test.js`） |
+| `Esc` 关闭 | 非录制状态直接关闭；录制状态下第一次取消录制、第二次关闭 | 通过（`settings-close.test.js` 及 CDP 探针） |
+| 回归 | `npm test` 73 项通过；`node --test --test-concurrency=3 tests/e2e/*.test.js` 16 项中 11 通过、5 项 Chrome 跳过、0 失败（约 106 s，exit 0） | 通过 |
+| 构建与同步 | `dist/play.html`、`docs/play.html`、USB 便携版均为 20,824,169 字节，SHA-256 `6E3E8CF26E88DB285E85B488B6F9CA3FB7D6EC8EB172F8C0C5C15F50848885F1` | 通过 |
+
+新增 `tests/e2e/settings-close.test.js`（1 项），更新 `index.html`、`src/styles/main.css`、`src/ui/UI.js`，并补充 `README.md` 与 USB 便携版说明。截图：[滚动到底部后关闭按钮仍可见](screenshots/settings-close-fix.png)、[修复后的设置首屏](screenshots/bgm-settings.png)。
+

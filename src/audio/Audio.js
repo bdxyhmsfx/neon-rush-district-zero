@@ -1,20 +1,80 @@
 import { seededRandom } from '../core/math.js';
+import { musicLevel, shouldPlayMusic } from './bgm.js';
 
 const MAX_ENGINES = 2;
 
 export class Audio {
-  constructor(settings) {
+  constructor(settings, track = null) {
     this.settings = settings;
     this.context = null;
     this.engines = [];
+    this.music = typeof document !== 'undefined' ? document.createElement('audio') : null;
+    this.track = null;
+    this.unlocked = false;
+    this.paused = false;
+    this.hidden = false;
+    if (this.music) {
+      this.music.loop = true;
+      this.music.preload = 'auto';
+      // 背景音乐是发给玩家的提示音之一，不应在标签页被切走时继续播放。
+      document.addEventListener('visibilitychange', () => {
+        this.hidden = document.hidden;
+        this.syncMusic();
+      });
+    }
+    this.setTrack(track);
   }
 
   unlock() {
+    this.unlocked = true;
     try {
       if (!this.context) this.create();
       if (this.context.state === 'suspended') this.context.resume().catch(() => {});
     } catch {
       // 在禁用音频的设备上保留完整的驾驶和比赛流程。
+    }
+    this.syncMusic();
+  }
+
+  setTrack(track) {
+    if (!this.music) {
+      this.track = track;
+      return;
+    }
+    if (this.track?.id === track?.id) return;
+    this.track = track;
+    if (!track) {
+      this.music.pause();
+      this.music.removeAttribute('src');
+      return;
+    }
+    this.music.src = track.url;
+    this.music.currentTime = 0;
+    this.syncMusic();
+  }
+
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    this.syncMusic();
+  }
+
+  // 统一决定音乐现在该不该响：未解锁、关掉音乐、页面隐藏或比赛暂停时都不播放。
+  syncMusic() {
+    if (!this.music) return;
+    this.music.volume = musicLevel(this.settings);
+    const play = Boolean(this.track) && shouldPlayMusic({
+      unlocked: this.unlocked,
+      hidden: this.hidden,
+      paused: this.paused,
+      music: this.settings.music !== false,
+    });
+    if (!play) {
+      if (!this.music.paused) this.music.pause();
+      return;
+    }
+    if (this.music.paused) {
+      const attempt = this.music.play();
+      if (attempt?.catch) attempt.catch(() => {});
     }
   }
 
@@ -74,6 +134,8 @@ export class Audio {
   }
 
   apply() {
+    // 即使 Web Audio 不可用，也仍然更新音乐音量/播放状态。
+    this.syncMusic();
     if (!this.context) return;
     const now = this.context.currentTime;
     this.master.gain.setTargetAtTime(this.settings.muted ? 0 : this.settings.volume, now, 0.035);

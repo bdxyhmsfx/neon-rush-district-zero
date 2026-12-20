@@ -80,7 +80,7 @@ test('Chrome runs a complete three-lap race with keyboard controls, rendering an
     assert.equal(await browser.eval('document.getElementById("settings-dialog").open'), false);
 
     await key(browser, 'm', 'KeyM', 77);
-    assert.equal(await browser.eval('document.querySelector("#home .mute").innerText'), '音效关闭');
+    assert.equal(await browser.eval('document.querySelector("#home .mute").innerText'), '声音关闭');
     await click(browser, '#home [data-action="start"]');
     const spawn = (await advance(browser, 0)).karts[0];
     await browser.key('w', 'KeyW', true, 87);

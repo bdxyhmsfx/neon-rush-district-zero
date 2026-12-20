@@ -24,10 +24,10 @@ const validTime = (value) => Number.isFinite(value) && value > 0 ? value : null;
 export function loadSettings() {
   const stored = read(SETTINGS_KEY);
   const settings = { ...DEFAULT_SETTINGS };
-  for (const key of ['volume', 'effects']) {
+  for (const key of ['volume', 'effects', 'musicVolume']) {
     if (Number.isFinite(stored[key])) settings[key] = clamp(stored[key], 0, 1);
   }
-  for (const key of ['bloom', 'shake', 'muted', 'wordQuiz']) {
+  for (const key of ['bloom', 'shake', 'muted', 'music', 'wordQuiz']) {
     if (typeof stored[key] === 'boolean') settings[key] = stored[key];
   }
   settings.quizSubject = normalizeQuizSubject(stored.quizSubject, settings.quizSubject);

@@ -8,6 +8,7 @@ import { MODE, Race, STATE } from './race/Race.js';
 import { COURSES, Track } from './track/Track.js';
 import { Graphics } from './render/Graphics.js';
 import { Audio } from './audio/Audio.js';
+import { bgmForCourse } from './audio/bgmAssets.js';
 import { UI } from './ui/UI.js';
 import { COAST, boostLevel, resetMotion } from './vehicles/physics.js';
 import { createQuizQuestion } from './modes/quiz/index.js';
@@ -26,7 +27,7 @@ class Game {
       mode: this.mode, itemSettings: this.settings, wordQuiz: this.settings.wordQuiz,
     });
     this.canvas = document.getElementById('view');
-    this.audio = new Audio(this.settings);
+    this.audio = new Audio(this.settings, bgmForCourse(mapId));
     this.ui = new UI(this.race.track, (action) => this.action(action), (key) => this.applySetting(key),
       this.settings, { keymap: this.keymap, onBind: (player, action) => this.beginBind(player, action) });
     const assetWarning = document.getElementById('campus-asset-warning');
@@ -81,6 +82,7 @@ class Game {
     this.race = race;
     this.record = loadRecord(mapId);
     this.ui.setTrack(race.track);
+    this.audio.setTrack(bgmForCourse(mapId));
     this.event('state', race.state);
     saveCourse(mapId);
     if (new URLSearchParams(location.search).has('map') || Object.hasOwn(COURSES, location.hash.slice(1))) {
@@ -302,6 +304,7 @@ class Game {
     switch (type) {
       case 'state':
         this.dirty = true;
+        this.audio.setPaused(value === STATE.PAUSED);
         if (value !== STATE.RACING) {
           this.input?.clear();
           this.cancelQuizzes();
@@ -678,6 +681,24 @@ try {
         game.race.player.ai = null;
         if (game.race.players[1]) game.race.players[1].ai = null;
         if (paint) game.paint(Math.min(frames * STEP, 0.24), 1);
+      },
+      musicState() {
+        const element = game.audio.music;
+        return {
+          map: game.race.track.course.id,
+          title: game.audio.track?.title ?? null,
+          artist: game.audio.track?.artist ?? null,
+          unlocked: game.audio.unlocked,
+          paused: element?.paused ?? null,
+          loop: element?.loop ?? false,
+          volume: element ? Math.round(element.volume * 1000) / 1000 : null,
+          currentTime: element ? Math.round(element.currentTime * 100) / 100 : null,
+          duration: Number.isFinite(element?.duration) ? Math.round(element.duration * 100) / 100 : null,
+          state: game.race.state,
+          music: game.settings.music !== false,
+          muted: game.settings.muted,
+          musicVolume: game.settings.musicVolume,
+        };
       },
       inspect() {
         const { race, graphics, rendered } = game;
