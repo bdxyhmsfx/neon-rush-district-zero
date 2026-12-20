@@ -138,3 +138,21 @@
 截图（1440×900，脚本为工作区 `analysis-tools/itemfx-shot.mjs`）：[脉冲加速](screenshots/itemfx-boost.png)、[双人 P1 加速 + P2 护盾](screenshots/itemfx-duo.png)、[电磁飞镖电笼](screenshots/itemfx-emp.png)、[双人地雷光柱](screenshots/itemfx-mine.png)、[答题后使用加速](screenshots/itemfx-quiz.png)。
 
 说明：`npm run test:browser` 在 PowerShell 中仍因 Vite chunk 体积警告写入 stderr 显示 `exit code: 1`；实际运行器汇总为 `tests 14 / pass 9 / fail 0 / skipped 5`，测试结束后构建产物已生成。
+
+## 排名突然掉到第 4：漏门卡进度的排查与修复（2026-12-20 补充）
+
+环境：Windows x64、Node.js v24.18.0、Vite 8.0.8；Edge 159.0.4402.72（CDP）。Chrome 用例因本机未安装 Chrome 跳过。
+
+| 验收项 | 验证方式 | 结果 |
+|---|---|---|
+| 定位排名异常来源 | 对排序函数 `rankKarts` 逐项核对（完赛时刻 → 有效圈数 → 检查点序号 → 已验证距离 → 编号），并在三张地图用 AI 驱动做整圈与道具干扰模拟，未发现排序比较方向错误或单步 1→4 跳变 | 已排除排序公式 |
+| 复现“突然第 4” | 在 CP1（`s=72.1 m`，道路半宽 7 m）以 9 m 横向位置越过门线：旧逻辑因 `!kart.loc.onRoad` 直接 return，`next` 停在 1、`verified` 停在 70 m 附近；三辆 AI 过 CP1 后玩家显示第 4，之后正常行驶也无法恢复，只能复位 | 已复现 |
+| 修复：路肩外继续记账 | `src/race/progress.js` 不再因 `onRoad=false` 提前返回，路肩外也持续更新 `verified` / `safe`，回到路面后段位立即跟上 | 通过 |
+| 修复：漏门后补记 | 过门瞬间偏出道路宽度时，回到路面且此前接近过该门、尚未越过下一扇门，则补记这一扇门并同步 `verified`；一次只补一扇 | 通过 |
+| 防抄近道 | 从 CP1 前 50 m 直接跳到门后 25 m 不补记；即使接近过 CP1，直接越过 CP2 再回到路面也不能一次补两扇 | 通过 |
+| 起跑线漏过 | 起跑时在路肩外压过 CP0 后回到路面，可正常开始比赛并开始计时 | 通过 |
+| 排名恢复 | 漏门时被三辆 AI 超过显示第 4，回路面补记 CP1 后凭 `verified=78 m` 回到第 3 | 通过 |
+| 回归 | `npm test` 69 项通过（新增 4 项：路肩补记、跳门反例、起跑线补记、排名恢复）；`npm run test:browser`：14 项中 9 项通过、5 项 Chrome 用例跳过、0 失败 | 通过 |
+| 构建与同步 | `npm run build` 生成 `dist/play.html` 9,531,714 字节；同步 `docs/play.html` 与工作区 USB 便携版 | 通过 |
+
+改动文件：`src/race/progress.js`、`tests/unit/racing.test.js`、`docs/GAME_DESIGN.md`、`docs/TEST_REPORT.md`。说明：极远距离跳跃、跨门抄近道仍不会计入；玩家在路肩外停留时排名按已验证距离逐帧更新，不再停留在上一扇门。

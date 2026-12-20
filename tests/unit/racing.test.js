@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DRIVE, STEP } from '../../src/config.js';
 import { Race, STATE } from '../../src/race/Race.js';
-import { crossingFraction, rankKarts, updateProgress } from '../../src/race/progress.js';
+import { createProgress, crossingFraction, rankKarts, updateProgress } from '../../src/race/progress.js';
 import { pushOut, railContact } from '../../src/race/contacts.js';
 import { Track } from '../../src/track/Track.js';
 import { AIController, DEMO_PROFILE, targetSpeed } from '../../src/vehicles/AIController.js';
@@ -136,6 +136,87 @@ test('skips and repeat crossing cannot count and reset preserves progress', () =
   assert.ok(Math.abs(track.signedDistance(saved.safe, kart.loc.s)) < 0.22);
   assert.equal(kart.forward, 0);
   assert.equal(kart.prevX, kart.x);
+});
+
+// 将车辆从上一帧位置直接放到下一帧位置，并按实际运动投影更新 loc。
+// 用于单测检测门在路肩外漏过、随后回到路面时的补记行为。
+function placeKart(kart, fromS, fromLane, toS, toLane) {
+  const from = track.pose(fromS, fromLane);
+  const to = track.pose(toS, toLane);
+  kart.prevX = from.x;
+  kart.prevZ = from.z;
+  kart.x = to.x;
+  kart.z = to.z;
+  kart.loc = track.project(to.x, to.z, to.index);
+  return kart;
+}
+
+test('a gate clipped at the shoulder is recovered after rejoining the road', () => {
+  // 霓虹街区 CP1 在 s=72.1，半宽 7m。贴边压到 9m 处会短暂驶出路面。
+  const progress = { ...createProgress(-7.2), started: true, next: 1, verified: 70, safe: 68, lapStart: 0 };
+  const player = { index: 0, progress, loc: { onRoad: true } };
+  placeKart(player, 70, 9, 75, 9);
+  assert.equal(updateProgress(player, track, 10.2, STEP), null);
+  assert.equal(progress.next, 1);
+
+  // 回到路面时已经越过门线 6m：补记 CP1，并把 verified 同步到当前位置。
+  placeKart(player, 75, 9, 78, 0);
+  assert.deepEqual(updateProgress(player, track, 10.25, STEP), { type: 'gate' });
+  assert.equal(progress.next, 2);
+  assert.ok(Math.abs(progress.verified - 78) < 0.2);
+  assert.ok(progress.safe >= 72);
+
+  // 下一帧继续正常累积，不会因为 verified 停在旧门而卡死。
+  placeKart(player, 78, 0, 81, 0);
+  assert.equal(updateProgress(player, track, 10.3, STEP), null);
+  assert.ok(Math.abs(progress.verified - 81) < 0.2);
+});
+
+test('teleporting over a gate or past the next one cannot be backfilled as a shortcut', () => {
+  const progress = { ...createProgress(-7.2), started: true, next: 1, verified: 20, safe: 18, lapStart: 0 };
+  const player = { index: 0, progress, loc: { onRoad: true } };
+  // 从 CP1 前 50m 直接跳到门后 25m：没有接近过这扇门，不记分。
+  placeKart(player, 20, 9, 97, 0);
+  assert.equal(player.loc.onRoad, true);
+  assert.equal(updateProgress(player, track, 10.2, STEP), null);
+  assert.equal(progress.next, 1);
+  assert.equal(progress.verified, 20);
+
+  // 即使已经接近过 CP1，直接跳过 CP2 才回到路面也不能一次补两扇门。
+  const skipped = { ...createProgress(-7.2), started: true, next: 1, verified: 70, safe: 68, lapStart: 0 };
+  const cheater = { index: 0, progress: skipped, loc: { onRoad: true } };
+  placeKart(cheater, 70, 9, track.gates[2].s + 5, 0);
+  assert.equal(updateProgress(cheater, track, 10.2, STEP), null);
+  assert.equal(skipped.next, 1);
+  assert.equal(skipped.verified, 70);
+});
+
+test('missing the start line on the shoulder can still begin the race on rejoin', () => {
+  const progress = createProgress(-7.2);
+  const player = { index: 0, progress, loc: { onRoad: true } };
+  placeKart(player, -1, 9, 5, 0);
+  assert.equal(player.loc.onRoad, true);
+  assert.deepEqual(updateProgress(player, track, 4.1, STEP), { type: 'gate' });
+  assert.equal(progress.started, true);
+  assert.equal(progress.next, 1);
+  assert.ok(Math.abs(progress.verified - 5) < 0.2);
+  assert.equal(progress.lapStart, 4.1);
+});
+
+test('backfilling a clipped gate restores the affected player rank', () => {
+  const progress = { ...createProgress(-7.2), started: true, next: 1, verified: 70, safe: 68, lapStart: 0 };
+  const karts = [
+    { index: 0, progress, loc: { onRoad: true } },
+    { index: 1, progress: { ...createProgress(-7.2), started: true, next: 2, verified: 95 } },
+    { index: 2, progress: { ...createProgress(-7.2), started: true, next: 2, verified: 85 } },
+    { index: 3, progress: { ...createProgress(-7.2), started: true, next: 2, verified: 70 } },
+  ];
+  // 漏门期间仍停留在 CP0 区间，被三辆 AI 超过而显示第 4。
+  assert.equal(rankKarts(karts).indexOf(karts[0]) + 1, 4);
+  placeKart(karts[0], 70, 9, 78, 0);
+  assert.equal(updateProgress(karts[0], track, 10.25, STEP).type, 'gate');
+  // 补记 CP1 后进入第二区间，凭 78m 已验证距离回到第 3。
+  assert.equal(rankKarts(karts).indexOf(karts[0]) + 1, 3);
 });
 
 test('contacts prevent overlap and route guardrails absorb lateral motion', () => {
